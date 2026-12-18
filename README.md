@@ -34,3 +34,13 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+## Windows compiler fallback
+
+If Windows Application Control blocks the native Next.js SWC binary, use the matching WASM compiler:
+
+```bash
+npm run dev:wasm
+```
+
+For a local production build with the same fallback, run `npm run build:wasm`. Standard `dev` and `build` scripts remain unchanged for environments where the native compiler is allowed.
