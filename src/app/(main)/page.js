@@ -47,7 +47,11 @@ export default function HomePage() {
             <Link href="/batches" className="hidden items-center gap-2 font-black text-[#174f38] sm:flex">View all <ArrowRight size={18} /></Link>
           </div>
           <div className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {demoBatches.slice(0, 6).map((batch, index) => <BatchCard key={batch.id} batch={batch} index={index} />)}
+            {demoBatches
+              .filter((batch) => batch.status === "open" && batch.availableKg > 0)
+              .sort((a, b) => a.harvestDate.localeCompare(b.harvestDate))
+              .slice(0, 9)
+              .map((batch, index) => <BatchCard key={batch.id} batch={batch} index={index} />)}
           </div>
         </div>
       </section>
@@ -98,7 +102,7 @@ export default function HomePage() {
       <section className="pb-20">
         <div className="container-shell">
           <div className="text-center"><p className="eyebrow">Crops in season</p><h2 className="section-title mt-3">Popular this month</h2></div>
-          <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {demoCrops.map((crop) => (
               <Link href={`/batches?search=${encodeURIComponent(crop.name)}`} key={crop.id} className="group overflow-hidden rounded-[22px] border border-[#174f38]/10 bg-white">
                 <div className="relative h-44"><Image src={crop.image} alt={crop.name} fill sizes="(max-width: 640px) 100vw, 25vw" className="object-cover transition duration-500 group-hover:scale-105" /></div>
