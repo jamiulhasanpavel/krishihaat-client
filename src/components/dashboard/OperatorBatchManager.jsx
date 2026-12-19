@@ -1,15 +1,37 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { AlertCircle, Boxes, CirclePlus, PackageCheck, Sprout, Trash2 } from "lucide-react";
+import { AlertCircle, Boxes, CheckCircle2, ChevronDown, ChevronUp, CirclePlus, PackageCheck, Sprout, Trash2, Truck, Users } from "lucide-react";
 import { BANGLADESH_DISTRICTS } from "@/constants/districts";
 import { demoBatches } from "@/constants/demoData";
 
 const categories = [...new Set(demoBatches.map((batch) => batch.category))].sort();
 
+const statusActions = {
+  draft: [{ status: "open", label: "Mark open (preview)" }],
+  open: [
+    { status: "paused", label: "Pause preview" },
+    { status: "ready", label: "Mark ready" },
+  ],
+  paused: [{ status: "open", label: "Resume preview" }],
+  ready: [{ status: "dispatched", label: "Mark dispatched" }],
+  dispatched: [{ status: "delivered", label: "Mark delivered" }],
+  delivered: [],
+};
+
+const statusLabels = {
+  draft: "Draft preview",
+  open: "Open preview",
+  paused: "Paused preview",
+  ready: "Ready for delivery",
+  dispatched: "Dispatched",
+  delivered: "Delivered",
+};
+
 export default function OperatorBatchManager() {
   const [batches, setBatches] = useState([]);
   const [message, setMessage] = useState("");
+  const [expandedBuyerBatchId, setExpandedBuyerBatchId] = useState(null);
 
   const stats = useMemo(() => ({
     open: batches.filter((batch) => batch.status === "open").length,
@@ -40,10 +62,10 @@ export default function OperatorBatchManager() {
     form.reset();
   }
 
-  function toggleStatus(batchId) {
+  function updateStatus(batchId, status) {
     setBatches((current) => current.map((batch) => (
       batch.id === batchId
-        ? { ...batch, status: batch.status === "open" ? "paused" : "open" }
+        ? { ...batch, status }
         : batch
     )));
   }
@@ -166,11 +188,11 @@ export default function OperatorBatchManager() {
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="text-lg font-black text-[#174f38]">{batch.title}</h3>
                       <span className={`rounded-full px-3 py-1 text-xs font-bold ${
-                        batch.status === "open" ? "bg-[#edf4e9] text-[#174f38]" :
+                        batch.status === "open" || batch.status === "ready" ? "bg-[#edf4e9] text-[#174f38]" :
                           batch.status === "paused" ? "bg-[#fff7e6] text-[#765b22]" :
                             "bg-[#f1f3f1] text-[#68766d]"
                       }`}>
-                        {batch.status === "open" ? "Open preview" : batch.status === "paused" ? "Paused preview" : "Draft preview"}
+                        {statusLabels[batch.status]}
                       </span>
                     </div>
                     <p className="mt-1 text-sm text-[#68766d]">{batch.cropName} · {batch.category} · {batch.district}</p>
@@ -179,24 +201,47 @@ export default function OperatorBatchManager() {
                     </p>
                     <p className="mt-2 max-w-2xl text-sm leading-6 text-[#68766d]">{batch.description}</p>
                   </div>
-                  <div className="flex shrink-0 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => toggleStatus(batch.id)}
-                      className="min-h-10 rounded-full border border-[#174f38]/15 px-4 text-xs font-bold text-[#174f38] transition hover:bg-[#edf4e9]"
-                    >
-                      {batch.status === "open" ? "Pause preview" : "Mark open"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => removeBatch(batch.id)}
-                      aria-label={`Remove ${batch.title}`}
-                      className="grid h-10 w-10 place-items-center rounded-full border border-[#b54a3a]/20 text-[#b54a3a] transition hover:bg-[#fbefed]"
-                    >
-                      <Trash2 size={17} />
-                    </button>
-                  </div>
                 </div>
+                <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-[#174f38]/10 pt-4">
+                  {(statusActions[batch.status] || []).map((action) => (
+                    <button
+                      key={action.status}
+                      type="button"
+                      onClick={() => updateStatus(batch.id, action.status)}
+                      className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[#174f38]/15 px-4 text-xs font-bold text-[#174f38] transition hover:bg-[#edf4e9]"
+                    >
+                      {action.status === "dispatched" ? <Truck size={15} /> :
+                        action.status === "delivered" ? <CheckCircle2 size={15} /> : null}
+                      {action.label}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => setExpandedBuyerBatchId((current) => current === batch.id ? null : batch.id)}
+                    aria-expanded={expandedBuyerBatchId === batch.id}
+                    className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[#174f38]/15 px-4 text-xs font-bold text-[#174f38] transition hover:bg-[#edf4e9]"
+                  >
+                    <Users size={15} />
+                    Buyer list
+                    {expandedBuyerBatchId === batch.id ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => removeBatch(batch.id)}
+                    aria-label={`Remove ${batch.title}`}
+                    className="ml-auto grid h-10 w-10 place-items-center rounded-full border border-[#b54a3a]/20 text-[#b54a3a] transition hover:bg-[#fbefed]"
+                  >
+                    <Trash2 size={17} />
+                  </button>
+                </div>
+                {expandedBuyerBatchId === batch.id && (
+                  <div className="mt-4 rounded-xl bg-[#fbfcf8] p-5" aria-label={`Buyer list for ${batch.title}`}>
+                    <h4 className="font-black text-[#174f38]">Buyer reservations</h4>
+                    <p className="mt-2 text-sm leading-6 text-[#68766d]">
+                      Buyer and order data are not connected in this preview, so no reservation records are available.
+                    </p>
+                  </div>
+                )}
               </article>
             ))}
           </div>
