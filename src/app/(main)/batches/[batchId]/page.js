@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CalendarDays, MapPin, PackageCheck, ShieldCheck, Truck } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarDays, MapPin, PackageCheck, ShieldCheck, Truck } from "lucide-react";
 import { demoBatches } from "@/constants/demoData";
 
 export function generateStaticParams() {
@@ -122,6 +122,14 @@ export default async function BatchDetailsPage({ params }) {
               <p className={`mt-6 rounded-xl px-4 py-3 text-sm font-bold ${canPreOrder ? "bg-[#edf4e9] text-[#174f38]" : "bg-[#fbefed] text-[#a33f32]"}`}>
                 {canPreOrder ? "This harvest is available for pre-order." : "This harvest is currently unavailable."}
               </p>
+              {canPreOrder && (
+                <Link
+                  href={`/batches/${batch.id}/order`}
+                  className="btn-primary mt-5 w-full"
+                >
+                  Start pre-order <ArrowRight size={18} />
+                </Link>
+              )}
             </div>
 
             <Link
