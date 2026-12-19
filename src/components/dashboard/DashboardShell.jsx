@@ -1,0 +1,107 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Home, LayoutDashboard, Menu, ShoppingBasket, ShieldCheck, Sprout, Store, X } from "lucide-react";
+import BrandLogo from "@/components/shared/BrandLogo";
+
+const workspaces = [
+  { role: "user", href: "/dashboard/user", label: "Buyer", icon: ShoppingBasket },
+  { role: "operator", href: "/dashboard/operator", label: "Farmer / Operator", icon: Sprout },
+  { role: "admin", href: "/dashboard/admin", label: "Admin", icon: ShieldCheck },
+];
+
+function getActiveRole(pathname) {
+  if (pathname.startsWith("/dashboard/operator")) return "operator";
+  if (pathname.startsWith("/dashboard/admin")) return "admin";
+  return "user";
+}
+
+export default function DashboardShell({ children }) {
+  const pathname = usePathname();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const activeRole = getActiveRole(pathname);
+  const activeWorkspace = workspaces.find((workspace) => workspace.role === activeRole);
+
+  return (
+    <div className="min-h-screen bg-[#f7f9f4]">
+      <header className="sticky top-0 z-40 border-b border-[#174f38]/10 bg-white/95 backdrop-blur">
+        <div className="flex h-16 items-center justify-between px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((open) => !open)}
+              className="grid h-10 w-10 place-items-center rounded-xl border border-[#174f38]/15 text-[#174f38] lg:hidden"
+              aria-label={mobileMenuOpen ? "Close dashboard menu" : "Open dashboard menu"}
+              aria-expanded={mobileMenuOpen}
+            >
+              {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
+            </button>
+            <BrandLogo />
+          </div>
+          <div className="flex items-center gap-3">
+            {pathname !== "/dashboard" && (
+              <span className="hidden text-sm font-bold text-[#174f38] sm:inline">
+                {activeWorkspace?.label || "Buyer"} workspace
+              </span>
+            )}
+            <Link href="/" className="inline-flex items-center gap-2 rounded-full border border-[#174f38]/15 px-4 py-2 text-sm font-bold text-[#174f38] transition hover:bg-[#edf4e9]">
+              <Home size={16} /> <span className="hidden sm:inline">Marketplace</span>
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      <div className="flex min-h-[calc(100vh-4rem)]">
+        <aside
+          className={`${mobileMenuOpen ? "block" : "hidden"} absolute inset-x-0 top-16 z-30 border-b border-[#174f38]/10 bg-white p-4 lg:static lg:block lg:w-72 lg:shrink-0 lg:border-b-0 lg:border-r lg:p-6`}
+        >
+          <nav aria-label="Dashboard workspaces" className="space-y-2">
+            <p className="px-3 pb-2 text-xs font-black uppercase tracking-[0.14em] text-[#8a978e]">Workspaces</p>
+            {workspaces.map(({ role, href, label, icon: Icon }) => {
+              const isActive = role === activeRole && pathname !== "/dashboard";
+
+              return (
+                <Link
+                  key={role}
+                  href={href}
+                  onClick={() => setMobileMenuOpen(false)}
+                  aria-current={isActive ? "page" : undefined}
+                  className={`flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-bold transition ${
+                    isActive ? "bg-[#174f38] text-white" : "text-[#536259] hover:bg-[#edf4e9] hover:text-[#174f38]"
+                  }`}
+                >
+                  <Icon size={19} /> {label}
+                </Link>
+              );
+            })}
+            <div className="my-4 border-t border-[#174f38]/10" />
+            <Link
+              href="/dashboard"
+              onClick={() => setMobileMenuOpen(false)}
+              aria-current={pathname === "/dashboard" ? "page" : undefined}
+              className={`flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-bold transition ${
+                pathname === "/dashboard" ? "bg-[#edf4e9] text-[#174f38]" : "text-[#536259] hover:bg-[#edf4e9] hover:text-[#174f38]"
+              }`}
+            >
+              <LayoutDashboard size={19} /> Dashboard home
+            </Link>
+            <Link
+              href="/batches"
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-bold text-[#536259] transition hover:bg-[#edf4e9] hover:text-[#174f38]"
+            >
+              <Store size={19} /> Browse harvests
+            </Link>
+          </nav>
+          <p className="mt-8 rounded-xl bg-[#fff7e6] p-3 text-xs leading-5 text-[#765b22]">
+            Preview only. Sign-in and role permissions are not connected yet.
+          </p>
+        </aside>
+
+        <main className="min-w-0 flex-1">{children}</main>
+      </div>
+    </div>
+  );
+}
