@@ -18,8 +18,8 @@ export default function OperatorDashboardPage() {
             Keep track of your harvest batches, available stock, and buyer reservations.
           </p>
         </div>
-        <Link href="/batches" className="btn-primary shrink-0">
-          View marketplace <ArrowRight size={18} />
+        <Link href="/dashboard/operator/batches" className="btn-primary shrink-0">
+          Manage batches <ArrowRight size={18} />
         </Link>
       </div>
 

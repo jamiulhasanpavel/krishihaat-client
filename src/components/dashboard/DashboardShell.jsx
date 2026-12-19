@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CreditCard, Home, LayoutDashboard, Menu, ReceiptText, ShoppingBasket, ShieldCheck, Sprout, Store, X } from "lucide-react";
+import { CreditCard, Home, LayoutDashboard, Menu, PackageCheck, ReceiptText, ShoppingBasket, ShieldCheck, Sprout, Store, X } from "lucide-react";
 import BrandLogo from "@/components/shared/BrandLogo";
 
 const workspaces = [
@@ -15,6 +15,10 @@ const workspaces = [
 const buyerLinks = [
   { href: "/dashboard/user/orders", label: "Orders", icon: ReceiptText },
   { href: "/dashboard/user/payments", label: "Payment history", icon: CreditCard },
+];
+
+const operatorLinks = [
+  { href: "/dashboard/operator/batches", label: "Manage batches", icon: PackageCheck },
 ];
 
 function getActiveRole(pathname) {
@@ -86,6 +90,29 @@ export default function DashboardShell({ children }) {
                 <div className="my-4 border-t border-[#174f38]/10" />
                 <p className="px-3 pb-2 text-xs font-black uppercase tracking-[0.14em] text-[#8a978e]">Buyer account</p>
                 {buyerLinks.map(({ href, label, icon: Icon }) => {
+                  const isActive = pathname === href;
+
+                  return (
+                    <Link
+                      key={href}
+                      href={href}
+                      onClick={() => setMobileMenuOpen(false)}
+                      aria-current={isActive ? "page" : undefined}
+                      className={`flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-bold transition ${
+                        isActive ? "bg-[#174f38] text-white" : "text-[#536259] hover:bg-[#edf4e9] hover:text-[#174f38]"
+                      }`}
+                    >
+                      <Icon size={19} /> {label}
+                    </Link>
+                  );
+                })}
+              </>
+            )}
+            {activeRole === "operator" && (
+              <>
+                <div className="my-4 border-t border-[#174f38]/10" />
+                <p className="px-3 pb-2 text-xs font-black uppercase tracking-[0.14em] text-[#8a978e]">Farm tools</p>
+                {operatorLinks.map(({ href, label, icon: Icon }) => {
                   const isActive = pathname === href;
 
                   return (
