@@ -59,3 +59,7 @@ SSLCommerz environment variables for payment gateway redirects. If gateway setup
 unavailable, the saved order remains visible in the buyer dashboard. Crop showcase cards,
 admin analytics, operator verification, and operator-side buyer reservations are still
 demo-only or unavailable because the backend does not expose those APIs.
+
+The AI Assistant is available to signed-in users and requires `GEMINI_API_KEY` on the
+backend. Chat history stays in the current page; only the latest four complete turns are
+sent with a request, and the backend does not store it.
