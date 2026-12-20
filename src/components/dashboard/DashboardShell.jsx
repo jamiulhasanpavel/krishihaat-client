@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { CreditCard, Home, LayoutDashboard, Menu, PackageCheck, ReceiptText, ShoppingBasket, ShieldCheck, Sprout, Store, X } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { CreditCard, Home, LayoutDashboard, LogOut, Menu, PackageCheck, ReceiptText, ShoppingBasket, ShieldCheck, Sprout, Store, X } from "lucide-react";
+import { authClient } from "@/lib/auth-client";
 import BrandLogo from "@/components/shared/BrandLogo";
 
 const workspaces = [
@@ -29,9 +30,57 @@ function getActiveRole(pathname) {
 
 export default function DashboardShell({ children }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [authMessage, setAuthMessage] = useState("");
+  const { data: session, isPending } = authClient.useSession();
+  const role = session?.user?.role || "user";
   const activeRole = getActiveRole(pathname);
   const activeWorkspace = workspaces.find((workspace) => workspace.role === activeRole);
+  const availableWorkspaces = workspaces.filter((workspace) => (
+    role === "admin" || workspace.role === "user" || workspace.role === role
+  ));
+
+  useEffect(() => {
+    if (!isPending && !session) {
+      router.replace("/login");
+      return;
+    }
+
+    if (session && activeRole !== "user" && role !== "admin" && activeRole !== role) {
+      router.replace("/dashboard");
+    }
+  }, [activeRole, isPending, role, router, session]);
+
+  async function handleSignOut() {
+    setAuthMessage("");
+    try {
+      const result = await authClient.signOut();
+      if (result.error) {
+        setAuthMessage(result.error.message || "Could not sign out. Please try again.");
+        return;
+      }
+
+      router.replace("/");
+      router.refresh();
+    } catch (error) {
+      setAuthMessage(error instanceof Error ? error.message : "Could not sign out. Please try again.");
+    }
+  }
+
+  const activeRoleIsUnauthorized =
+    session &&
+    activeRole !== "user" &&
+    role !== "admin" &&
+    activeRole !== role;
+
+  if (isPending || !session || activeRoleIsUnauthorized) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-[#f7f9f4] px-4">
+        <p role="status" className="text-sm font-bold text-[#174f38]">Checking your KrishiHaat session...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#f7f9f4]">
@@ -50,6 +99,12 @@ export default function DashboardShell({ children }) {
             <BrandLogo />
           </div>
           <div className="flex items-center gap-3">
+            <span className="hidden max-w-48 truncate text-sm text-[#68766d] md:inline">
+              {session.user.name}
+            </span>
+            <button type="button" onClick={handleSignOut} className="inline-flex items-center gap-2 rounded-full border border-[#174f38]/15 px-3 py-2 text-sm font-bold text-[#174f38] transition hover:bg-[#edf4e9]">
+              <LogOut size={16} /> <span className="hidden sm:inline">Sign out</span>
+            </button>
             {pathname !== "/dashboard" && (
               <span className="hidden text-sm font-bold text-[#174f38] sm:inline">
                 {activeWorkspace?.label || "Buyer"} workspace
@@ -68,12 +123,12 @@ export default function DashboardShell({ children }) {
         >
           <nav aria-label="Dashboard workspaces" className="space-y-2">
             <p className="px-3 pb-2 text-xs font-black uppercase tracking-[0.14em] text-[#8a978e]">Workspaces</p>
-            {workspaces.map(({ role, href, label, icon: Icon }) => {
-              const isActive = role === activeRole && pathname !== "/dashboard";
+            {availableWorkspaces.map(({ role: workspaceRole, href, label, icon: Icon }) => {
+              const isActive = workspaceRole === activeRole && pathname !== "/dashboard";
 
               return (
                 <Link
-                  key={role}
+                  key={workspaceRole}
                   href={href}
                   onClick={() => setMobileMenuOpen(false)}
                   aria-current={isActive ? "page" : undefined}
@@ -150,9 +205,15 @@ export default function DashboardShell({ children }) {
               <Store size={19} /> Browse harvests
             </Link>
           </nav>
-          <p className="mt-8 rounded-xl bg-[#fff7e6] p-3 text-xs leading-5 text-[#765b22]">
-            Preview only. Sign-in and role permissions are not connected yet.
+          {session.user.accountType === "operator" && role !== "operator" && (
+            <p className="mt-8 rounded-xl bg-[#fff7e6] p-3 text-xs leading-5 text-[#765b22]">
+              Your operator access request is pending approval. Operator tools are not enabled yet.
+            </p>
+          )}
+          <p className="mt-4 rounded-xl bg-[#edf4e9] p-3 text-xs leading-5 text-[#536259]">
+            Harvest listings, buyer orders, and operator batches use live backend data. Operator verification and reservation lists are not available yet.
           </p>
+          {authMessage && <p className="mt-4 text-sm text-[#b54a3a]" role="alert">{authMessage}</p>}
         </aside>
 
         <main className="min-w-0 flex-1">{children}</main>

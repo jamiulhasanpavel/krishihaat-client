@@ -2,24 +2,64 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Leaf } from "lucide-react";
+import { authClient } from "@/lib/auth-client";
 
 export default function AuthForm({ mode }) {
   const isRegister = mode === "register";
+  const router = useRouter();
   const [message, setMessage] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
+    const formData = new FormData(event.currentTarget);
 
     if (isRegister) {
-      const formData = new FormData(event.currentTarget);
       if (formData.get("password") !== formData.get("confirmPassword")) {
         setMessage("Passwords do not match. Please check and try again.");
         return;
       }
     }
 
-    setMessage("Authentication is not connected yet. Your details were not sent.");
+    setMessage("");
+    setIsSubmitting(true);
+
+    try {
+      const email = String(formData.get("email") || "").trim().toLowerCase();
+      const password = String(formData.get("password") || "");
+      const result = isRegister
+        ? await authClient.signUp.email({
+            name: String(formData.get("name") || "").trim(),
+            email,
+            password,
+            accountType: formData.get("accountType") === "operator" ? "operator" : "buyer",
+            callbackURL: "/dashboard",
+          })
+        : await authClient.signIn.email({
+            email,
+            password,
+            callbackURL: "/dashboard",
+          });
+
+      if (result.error) {
+        setMessage(result.error.message || "Authentication failed. Please try again.");
+        return;
+      }
+
+      if (!result.data) {
+        setMessage("The server did not confirm the authentication request.");
+        return;
+      }
+
+      router.replace("/dashboard");
+      router.refresh();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Authentication request failed.");
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -78,13 +118,16 @@ export default function AuthForm({ mode }) {
             <label className="block">
               <span className="mb-2 block text-sm font-bold text-[#1b2820]">Account type</span>
               <select
-                name="role"
+                name="accountType"
                 defaultValue="buyer"
                 className="h-12 w-full rounded-xl border border-[#174f38]/15 bg-[#fbfcf8] px-4 outline-none transition focus:border-[#2f7d4f] focus:ring-2 focus:ring-[#2f7d4f]/15"
               >
                 <option value="buyer">Buyer</option>
                 <option value="operator">Farmer / Operator</option>
               </select>
+              <span className="mt-2 block text-xs text-[#68766d]">
+                Operator tools require approval; choosing this option does not grant access.
+              </span>
             </label>
           )}
 
@@ -121,8 +164,8 @@ export default function AuthForm({ mode }) {
             </p>
           )}
 
-          <button type="submit" className="btn-primary w-full">
-            {isRegister ? "Create account" : "Sign in"} <ArrowRight size={18} />
+          <button type="submit" disabled={isSubmitting} className="btn-primary w-full disabled:pointer-events-none disabled:opacity-60">
+            {isSubmitting ? "Please wait..." : isRegister ? "Create account" : "Sign in"} <ArrowRight size={18} />
           </button>
         </form>
 

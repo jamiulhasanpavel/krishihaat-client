@@ -19,6 +19,7 @@ export default function BatchListing({ initialSearch = "" }) {
   const [districts, setDistricts] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
+  const [filterError, setFilterError] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -49,10 +50,11 @@ export default function BatchListing({ initialSearch = "" }) {
     apiFetch("/api/batches?limit=100&sort=harvest-asc")
       .then((data) => {
         const items = data?.items || [];
+        setFilterError("");
         setCategories([...new Set(items.map((batch) => batch.category).filter(Boolean))].sort());
         setDistricts([...new Set(items.map((batch) => batch.district).filter(Boolean))].sort());
       })
-      .catch(() => {});
+      .catch((fetchError) => setFilterError(fetchError.message));
   }, []);
 
   const pageCount = pagination.totalPages || 1;
@@ -91,6 +93,7 @@ export default function BatchListing({ initialSearch = "" }) {
                   type="search"
                   value={search}
                   onChange={(event) => {
+                    setIsLoading(true);
                     setSearch(event.target.value);
                     setPage(1);
                   }}
@@ -104,6 +107,7 @@ export default function BatchListing({ initialSearch = "" }) {
                 <select
                   value={category}
                   onChange={(event) => {
+                    setIsLoading(true);
                     setCategory(event.target.value);
                     setPage(1);
                   }}
@@ -119,6 +123,7 @@ export default function BatchListing({ initialSearch = "" }) {
                 <select
                   value={district}
                   onChange={(event) => {
+                    setIsLoading(true);
                     setDistrict(event.target.value);
                     setPage(1);
                   }}
@@ -134,6 +139,7 @@ export default function BatchListing({ initialSearch = "" }) {
                 <select
                   value={sort}
                   onChange={(event) => {
+                    setIsLoading(true);
                     setSort(event.target.value);
                     setPage(1);
                   }}
@@ -146,6 +152,12 @@ export default function BatchListing({ initialSearch = "" }) {
                 </select>
               </label>
             </div>
+
+            {filterError && (
+              <p role="status" className="mt-3 text-xs text-[#765b22]">
+                Category and district options could not be loaded: {filterError}
+              </p>
+            )}
 
             <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#174f38]/10 pt-4">
               <p className="text-sm text-[#68766d]" aria-live="polite">
@@ -186,7 +198,10 @@ export default function BatchListing({ initialSearch = "" }) {
                 <nav aria-label="Harvest pages" className="mt-10 flex items-center justify-center gap-3">
                   <button
                     type="button"
-                    onClick={() => setPage(currentPage - 1)}
+                    onClick={() => {
+                      setIsLoading(true);
+                      setPage(currentPage - 1);
+                    }}
                     disabled={currentPage === 1}
                     className="inline-flex h-11 items-center gap-2 rounded-full border border-[#174f38]/15 px-4 text-sm font-bold text-[#174f38] transition hover:bg-[#edf4e9] disabled:pointer-events-none disabled:opacity-40"
                   >
@@ -197,7 +212,10 @@ export default function BatchListing({ initialSearch = "" }) {
                   </span>
                   <button
                     type="button"
-                    onClick={() => setPage(currentPage + 1)}
+                    onClick={() => {
+                      setIsLoading(true);
+                      setPage(currentPage + 1);
+                    }}
                     disabled={currentPage === pageCount}
                     className="inline-flex h-11 items-center gap-2 rounded-full border border-[#174f38]/15 px-4 text-sm font-bold text-[#174f38] transition hover:bg-[#edf4e9] disabled:pointer-events-none disabled:opacity-40"
                   >

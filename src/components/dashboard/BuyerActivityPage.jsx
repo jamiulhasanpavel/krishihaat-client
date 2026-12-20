@@ -1,5 +1,9 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, CreditCard, ShoppingBasket } from "lucide-react";
+import { apiFetch } from "@/lib/api";
 
 const pageContent = {
   orders: {
@@ -23,6 +27,25 @@ const pageContent = {
 export default function BuyerActivityPage({ type }) {
   const content = pageContent[type];
   const Icon = content.icon;
+  const [orders, setOrders] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    apiFetch("/api/orders?limit=100", { auth: true, signal: controller.signal })
+      .then((data) => setOrders(data?.items || []))
+      .catch((fetchError) => {
+        if (fetchError.name !== "AbortError") setError(fetchError);
+      })
+      .finally(() => setIsLoading(false));
+
+    return () => controller.abort();
+  }, []);
+
+  const visibleOrders = type === "payments"
+    ? orders.filter((order) => order.paymentStatus)
+    : orders;
 
   return (
     <div className="container-shell py-8 sm:py-12">
@@ -61,25 +84,59 @@ export default function BuyerActivityPage({ type }) {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="eyebrow">{content.label}</p>
-            <h2 className="mt-2 text-2xl font-black text-[#174f38]">{content.emptyTitle}</h2>
+            <h2 className="mt-2 text-2xl font-black text-[#174f38]">
+              {visibleOrders.length ? `${content.label} (${visibleOrders.length})` : content.emptyTitle}
+            </h2>
           </div>
-          <span className="rounded-full bg-[#fff7e6] px-3 py-1.5 text-xs font-bold text-[#765b22]">
-            Account data not connected
-          </span>
+            <span className="rounded-full bg-[#edf4e9] px-3 py-1.5 text-xs font-bold text-[#174f38]">
+              Live account data
+            </span>
         </div>
 
-        <div className="mt-6 rounded-2xl border border-dashed border-[#174f38]/20 bg-[#fbfcf8] px-5 py-12 text-center">
-          <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-[#edf4e9] text-[#2f7d4f]">
-            <Icon size={24} />
-          </span>
-          <p className="mx-auto mt-4 max-w-lg text-sm leading-6 text-[#68766d]">{content.emptyDescription}</p>
-          <p className="mt-2 text-xs leading-5 text-[#8a978e]">
-            The pre-order form is currently a preview and does not create an order.
-          </p>
-          <Link href="/batches" className="btn-primary mt-6">
-            Browse harvests <ArrowRight size={18} />
-          </Link>
-        </div>
+          {error ? (
+            <div role="alert" className="mt-6 rounded-2xl bg-[#fff7e6] p-5 text-sm leading-6 text-[#765b22]">
+              Could not load your {content.label.toLowerCase()}: {error.message}
+              {error.status === 401 && <> <Link href="/login" className="font-black underline">Sign in</Link></>}
+            </div>
+          ) : isLoading ? (
+            <p role="status" className="mt-6 rounded-2xl bg-[#fbfcf8] p-8 text-center text-sm font-bold text-[#68766d]">
+              Loading your account activity...
+            </p>
+          ) : visibleOrders.length ? (
+            <div className="mt-6 space-y-3">
+              {visibleOrders.map((order) => (
+                <article key={order.id} className="rounded-2xl border border-[#174f38]/10 bg-[#fbfcf8] p-5">
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div>
+                      <h3 className="font-black text-[#174f38]">{order.batch?.title || "Harvest order"}</h3>
+                      <p className="mt-1 text-sm text-[#68766d]">
+                        {order.quantityKg} kg · {new Date(order.createdAt).toLocaleDateString()}
+                      </p>
+                    </div>
+                    <p className="font-black text-[#174f38]">৳{order.total}</p>
+                  </div>
+                  <div className="mt-4 flex flex-wrap gap-2 text-xs font-bold">
+                    <span className="rounded-full bg-white px-3 py-1.5 text-[#536259]">
+                      Order: {order.status.replaceAll("_", " ")}
+                    </span>
+                    <span className="rounded-full bg-white px-3 py-1.5 text-[#536259]">
+                      Payment: {order.paymentStatus}
+                    </span>
+                  </div>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <div className="mt-6 rounded-2xl border border-dashed border-[#174f38]/20 bg-[#fbfcf8] px-5 py-12 text-center">
+              <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-[#edf4e9] text-[#2f7d4f]">
+                <Icon size={24} />
+              </span>
+              <p className="mx-auto mt-4 max-w-lg text-sm leading-6 text-[#68766d]">{content.emptyDescription}</p>
+              <Link href="/batches" className="btn-primary mt-6">
+                Browse harvests <ArrowRight size={18} />
+              </Link>
+            </div>
+          )}
       </section>
     </div>
   );

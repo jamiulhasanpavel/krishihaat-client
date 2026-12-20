@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Menu, X, Bot, ChevronDown, LayoutDashboard, LogOut } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { Menu, X, Bot, LayoutDashboard, LogOut } from "lucide-react";
+import { authClient } from "@/lib/auth-client";
 import BrandLogo from "./BrandLogo";
 
 const publicLinks = [
@@ -15,7 +16,27 @@ const publicLinks = [
 
 export default function Navbar() {
   const pathname = usePathname();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [authMessage, setAuthMessage] = useState("");
+  const { data: session, isPending } = authClient.useSession();
+
+  async function handleSignOut() {
+    setAuthMessage("");
+    try {
+      const result = await authClient.signOut();
+      if (result.error) {
+        setAuthMessage(result.error.message || "Could not sign out. Please try again.");
+        return;
+      }
+
+      setOpen(false);
+      router.replace("/");
+      router.refresh();
+    } catch (error) {
+      setAuthMessage(error instanceof Error ? error.message : "Could not sign out. Please try again.");
+    }
+  }
 
   return (
     <header className="sticky top-0 z-50 border-b border-[#174f38]/10 bg-white/95 backdrop-blur">
@@ -40,8 +61,25 @@ export default function Navbar() {
         </div>
 
         <div className="hidden items-center gap-3 lg:flex">
-          <Link href="/login" className="px-4 py-2 text-sm font-bold text-[#174f38]">Login</Link>
-          <Link href="/register" className="btn-primary min-h-11 px-5 py-2">Register</Link>
+          {isPending ? (
+            <span className="text-sm text-[#68766d]" role="status">Loading account...</span>
+          ) : session ? (
+            <>
+              <span className="max-w-40 truncate text-sm font-bold text-[#174f38]">{session.user.name}</span>
+              <Link href="/dashboard" className="inline-flex items-center gap-2 px-3 py-2 text-sm font-bold text-[#174f38]">
+                <LayoutDashboard size={17} /> Dashboard
+              </Link>
+              <button type="button" onClick={handleSignOut} className="inline-flex items-center gap-2 px-3 py-2 text-sm font-bold text-[#174f38]">
+                <LogOut size={17} /> Sign out
+              </button>
+            </>
+          ) : (
+            <>
+              <Link href="/login" className="px-4 py-2 text-sm font-bold text-[#174f38]">Login</Link>
+              <Link href="/register" className="btn-primary min-h-11 px-5 py-2">Register</Link>
+            </>
+          )}
+          {authMessage && <span role="alert" className="text-sm text-[#b54a3a]">{authMessage}</span>}
         </div>
 
         <button
@@ -68,10 +106,24 @@ export default function Navbar() {
                 {link.label}
               </Link>
             ))}
-            <div className="mt-3 grid grid-cols-2 gap-3">
-              <Link href="/login" className="rounded-full border border-[#174f38]/20 px-4 py-3 text-center font-bold text-[#174f38]">Login</Link>
-              <Link href="/register" className="btn-primary px-4 py-3">Register</Link>
-            </div>
+            {isPending ? (
+              <p className="mt-3 px-4 py-3 text-sm text-[#68766d]" role="status">Loading account...</p>
+            ) : session ? (
+              <div className="mt-3 grid grid-cols-2 gap-3">
+                <Link href="/dashboard" onClick={() => setOpen(false)} className="inline-flex items-center justify-center gap-2 rounded-full border border-[#174f38]/20 px-4 py-3 text-center font-bold text-[#174f38]">
+                  <LayoutDashboard size={17} /> Dashboard
+                </Link>
+                <button type="button" onClick={handleSignOut} className="inline-flex items-center justify-center gap-2 rounded-full border border-[#174f38]/20 px-4 py-3 font-bold text-[#174f38]">
+                  <LogOut size={17} /> Sign out
+                </button>
+              </div>
+            ) : (
+              <div className="mt-3 grid grid-cols-2 gap-3">
+                <Link href="/login" onClick={() => setOpen(false)} className="rounded-full border border-[#174f38]/20 px-4 py-3 text-center font-bold text-[#174f38]">Login</Link>
+                <Link href="/register" onClick={() => setOpen(false)} className="btn-primary px-4 py-3">Register</Link>
+              </div>
+            )}
+            {authMessage && <p className="mt-3 text-sm text-[#b54a3a]" role="alert">{authMessage}</p>}
           </div>
         </div>
       )}

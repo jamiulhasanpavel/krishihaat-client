@@ -1,28 +1,29 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { AlertCircle, Boxes, CheckCircle2, ChevronDown, ChevronUp, CirclePlus, PackageCheck, Sprout, Trash2, Truck, Users } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Boxes, CheckCircle2, ChevronDown, ChevronUp, CirclePlus, PackageCheck, Sprout, Trash2, Truck, Users } from "lucide-react";
 import { BANGLADESH_DISTRICTS } from "@/constants/districts";
 import { demoBatches } from "@/constants/demoData";
+import { apiFetch } from "@/lib/api";
 
 const categories = [...new Set(demoBatches.map((batch) => batch.category))].sort();
 
 const statusActions = {
-  draft: [{ status: "open", label: "Mark open (preview)" }],
+  draft: [{ status: "open", label: "Publish batch" }],
   open: [
-    { status: "paused", label: "Pause preview" },
+    { status: "paused", label: "Pause batch" },
     { status: "ready", label: "Mark ready" },
   ],
-  paused: [{ status: "open", label: "Resume preview" }],
+  paused: [{ status: "open", label: "Resume batch" }],
   ready: [{ status: "dispatched", label: "Mark dispatched" }],
   dispatched: [{ status: "delivered", label: "Mark delivered" }],
   delivered: [],
 };
 
 const statusLabels = {
-  draft: "Draft preview",
-  open: "Open preview",
-  paused: "Paused preview",
+  draft: "Draft",
+  open: "Open",
+  paused: "Paused",
   ready: "Ready for delivery",
   dispatched: "Dispatched",
   delivered: "Delivered",
@@ -31,7 +32,25 @@ const statusLabels = {
 export default function OperatorBatchManager() {
   const [batches, setBatches] = useState([]);
   const [message, setMessage] = useState("");
+  const [messageIsError, setMessageIsError] = useState(false);
   const [expandedBuyerBatchId, setExpandedBuyerBatchId] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [busyBatchId, setBusyBatchId] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    apiFetch("/api/operator/batches?limit=100", { auth: true, signal: controller.signal })
+      .then((data) => setBatches(data?.items || []))
+      .catch((error) => {
+        if (error.name !== "AbortError") {
+          setMessage(`Could not load your batches: ${error.message}`);
+          setMessageIsError(true);
+        }
+      })
+      .finally(() => setIsLoading(false));
+
+    return () => controller.abort();
+  }, []);
 
   const stats = useMemo(() => ({
     open: batches.filter((batch) => batch.status === "open").length,
@@ -39,39 +58,74 @@ export default function OperatorBatchManager() {
     stock: batches.reduce((total, batch) => total + batch.availableKg, 0),
   }), [batches]);
 
-  function createBatch(event) {
+  async function createBatch(event) {
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
 
-    const batch = {
-      id: `preview-${Date.now()}`,
-      title: data.get("title").trim(),
-      cropName: data.get("cropName").trim(),
-      category: data.get("category"),
-      district: data.get("district"),
-      harvestDate: data.get("harvestDate"),
-      pricePerKg: Number(data.get("pricePerKg")),
-      availableKg: Number(data.get("availableKg")),
-      description: data.get("description").trim(),
-      status: "draft",
-    };
-
-    setBatches((current) => [batch, ...current]);
-    setMessage(`${batch.title} added as an unsaved draft preview.`);
-    form.reset();
+    setMessage("");
+    setMessageIsError(false);
+    try {
+      const batch = await apiFetch("/api/operator/batches", {
+        method: "POST",
+        auth: true,
+        body: JSON.stringify({
+          title: String(data.get("title")).trim(),
+          cropName: String(data.get("cropName")).trim(),
+          category: data.get("category"),
+          district: data.get("district"),
+          harvestDate: data.get("harvestDate"),
+          pricePerKg: Number(data.get("pricePerKg")),
+          availableKg: Number(data.get("availableKg")),
+          description: String(data.get("description")).trim(),
+        }),
+      });
+      setBatches((current) => [batch, ...current]);
+      setMessage(`${batch.title} saved as a draft.`);
+      form.reset();
+    } catch (error) {
+      setMessage(`Could not create batch: ${error.message}`);
+      setMessageIsError(true);
+    }
   }
 
-  function updateStatus(batchId, status) {
-    setBatches((current) => current.map((batch) => (
-      batch.id === batchId
-        ? { ...batch, status }
-        : batch
-    )));
+  async function updateStatus(batchId, status) {
+    setBusyBatchId(batchId);
+    setMessage("");
+    setMessageIsError(false);
+    try {
+      const batch = await apiFetch(`/api/operator/batches/${batchId}`, {
+        method: "PATCH",
+        auth: true,
+        body: JSON.stringify({ status }),
+      });
+      setBatches((current) => current.map((item) => item.id === batchId ? batch : item));
+      setMessage(`${batch.title} status updated to ${status}.`);
+    } catch (error) {
+      setMessage(`Could not update batch: ${error.message}`);
+      setMessageIsError(true);
+    } finally {
+      setBusyBatchId("");
+    }
   }
 
-  function removeBatch(batchId) {
-    setBatches((current) => current.filter((batch) => batch.id !== batchId));
+  async function removeBatch(batchId) {
+    setBusyBatchId(batchId);
+    setMessage("");
+    setMessageIsError(false);
+    try {
+      await apiFetch(`/api/operator/batches/${batchId}`, {
+        method: "DELETE",
+        auth: true,
+      });
+      setBatches((current) => current.filter((batch) => batch.id !== batchId));
+      setMessage("Draft batch deleted.");
+    } catch (error) {
+      setMessage(`Could not delete batch: ${error.message}`);
+      setMessageIsError(true);
+    } finally {
+      setBusyBatchId("");
+    }
   }
 
   return (
@@ -79,19 +133,14 @@ export default function OperatorBatchManager() {
       <p className="eyebrow">Farmer / operator workspace</p>
       <h1 className="section-title mt-3">Manage harvest batches</h1>
       <p className="mt-4 max-w-2xl leading-7 text-[#68766d]">
-        Prepare a harvest listing and review its status before it is connected to the marketplace.
+        Create and manage your harvest listings. New batches remain drafts until published.
       </p>
-
-      <div role="note" className="mt-6 flex items-start gap-3 rounded-2xl border border-[#e7c96b]/50 bg-[#fff9e8] p-4 text-sm leading-6 text-[#765b22]">
-        <AlertCircle size={19} className="mt-0.5 shrink-0" />
-        <p>Preview only: drafts and status changes are held in page memory. They are not saved or published, and leaving or refreshing this page clears them.</p>
-      </div>
 
       <div className="mt-7 grid gap-4 sm:grid-cols-3">
         {[
-          [Boxes, "Open previews", stats.open],
-          [Sprout, "Draft previews", stats.drafts],
-          [PackageCheck, "Preview stock (kg)", stats.stock],
+          [Boxes, "Open batches", stats.open],
+          [Sprout, "Draft batches", stats.drafts],
+          [PackageCheck, "Available stock (kg)", stats.stock],
         ].map(([Icon, label, value]) => (
           <article key={label} className="rounded-[20px] border border-[#174f38]/10 bg-white p-5 shadow-[0_8px_24px_rgba(27,40,32,0.04)]">
             <div className="flex items-center justify-between">
@@ -155,7 +204,11 @@ export default function OperatorBatchManager() {
           </label>
 
           {message && (
-            <p role="status" aria-live="polite" className="rounded-xl bg-[#edf4e9] p-3 text-sm text-[#174f38] md:col-span-2">
+            <p
+              role={messageIsError ? "alert" : "status"}
+              aria-live="polite"
+              className={`rounded-xl p-3 text-sm md:col-span-2 ${messageIsError ? "bg-[#fbefed] text-[#a33f32]" : "bg-[#edf4e9] text-[#174f38]"}`}
+            >
               {message}
             </p>
           )}
@@ -170,14 +223,18 @@ export default function OperatorBatchManager() {
 
       <section className="mt-7 rounded-[24px] border border-[#174f38]/10 bg-white p-6 shadow-[0_8px_24px_rgba(27,40,32,0.04)] sm:p-8">
         <div>
-          <p className="eyebrow">Current page session</p>
-          <h2 className="mt-2 text-2xl font-black text-[#174f38]">Your batch previews</h2>
+          <p className="eyebrow">Saved in your account</p>
+          <h2 className="mt-2 text-2xl font-black text-[#174f38]">Your batches</h2>
         </div>
 
-        {batches.length === 0 ? (
+        {isLoading ? (
+          <p role="status" className="mt-6 rounded-2xl bg-[#fbfcf8] p-8 text-center text-sm font-bold text-[#68766d]">
+          Loading your batches...
+          </p>
+        ) : batches.length === 0 ? (
           <div className="mt-6 rounded-2xl border border-dashed border-[#174f38]/20 bg-[#fbfcf8] px-5 py-10 text-center">
-            <h3 className="text-lg font-black text-[#174f38]">No batch previews yet</h3>
-            <p className="mt-2 text-sm leading-6 text-[#68766d]">Use the form above to create a temporary batch preview.</p>
+          <h3 className="text-lg font-black text-[#174f38]">No batches yet</h3>
+          <p className="mt-2 text-sm leading-6 text-[#68766d]">Use the form above to save your first draft.</p>
           </div>
         ) : (
           <div className="mt-6 space-y-4">
@@ -208,7 +265,8 @@ export default function OperatorBatchManager() {
                       key={action.status}
                       type="button"
                       onClick={() => updateStatus(batch.id, action.status)}
-                      className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[#174f38]/15 px-4 text-xs font-bold text-[#174f38] transition hover:bg-[#edf4e9]"
+                      disabled={busyBatchId === batch.id}
+                      className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[#174f38]/15 px-4 text-xs font-bold text-[#174f38] transition hover:bg-[#edf4e9] disabled:opacity-50"
                     >
                       {action.status === "dispatched" ? <Truck size={15} /> :
                         action.status === "delivered" ? <CheckCircle2 size={15} /> : null}
@@ -228,8 +286,9 @@ export default function OperatorBatchManager() {
                   <button
                     type="button"
                     onClick={() => removeBatch(batch.id)}
+                    disabled={busyBatchId === batch.id || batch.status !== "draft"}
                     aria-label={`Remove ${batch.title}`}
-                    className="ml-auto grid h-10 w-10 place-items-center rounded-full border border-[#b54a3a]/20 text-[#b54a3a] transition hover:bg-[#fbefed]"
+                    className="ml-auto grid h-10 w-10 place-items-center rounded-full border border-[#b54a3a]/20 text-[#b54a3a] transition hover:bg-[#fbefed] disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <Trash2 size={17} />
                   </button>

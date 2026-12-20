@@ -2,12 +2,26 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Check, MapPin, PackageCheck, ShoppingBasket } from "lucide-react";
+import { apiFetch } from "@/lib/api";
 
 export default function PreOrderForm({ batch }) {
+  const router = useRouter();
   const [quantity, setQuantity] = useState(String(batch.minOrderKg));
-  const [buyer, setBuyer] = useState({ name: "", phone: "", address: "", note: "" });
+  const [buyer, setBuyer] = useState({
+    name: "",
+    phone: "",
+    address: "",
+    city: "",
+    postcode: "",
+    note: "",
+  });
   const [isReviewing, setIsReviewing] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitMessage, setSubmitMessage] = useState("");
+  const [submitErrorStatus, setSubmitErrorStatus] = useState(0);
+  const [createdOrderId, setCreatedOrderId] = useState("");
   const quantityNumber = Number(quantity);
   const quantityIsValid =
     Number.isInteger(quantityNumber) &&
@@ -25,6 +39,54 @@ export default function PreOrderForm({ batch }) {
     event.preventDefault();
     if (!quantityIsValid) return;
     setIsReviewing(true);
+  }
+
+  async function submitPreOrder() {
+    setIsSubmitting(true);
+    setSubmitMessage("");
+    setSubmitErrorStatus(0);
+    let order;
+
+    try {
+      order = await apiFetch("/api/orders", {
+        method: "POST",
+        auth: true,
+        body: JSON.stringify({
+          batchId: batch.id,
+          quantityKg: quantityNumber,
+          buyerName: buyer.name,
+          phone: buyer.phone,
+          deliveryAddress: buyer.address,
+          note: buyer.note,
+        }),
+      });
+      setCreatedOrderId(order.id);
+
+      const payment = await apiFetch("/api/payments/initiate", {
+        method: "POST",
+        auth: true,
+        body: JSON.stringify({
+          orderId: order.id,
+          customerCity: buyer.city,
+          customerPostcode: buyer.postcode,
+        }),
+      });
+
+      if (payment?.status === "initiated" && payment.gatewayUrl) {
+        window.location.assign(payment.gatewayUrl);
+        return;
+      }
+
+      router.push("/dashboard/user/orders");
+    } catch (error) {
+      const orderMessage = order
+        ? `Order ${order.id} was created, but checkout could not start. ${error.message}`
+        : error.message;
+      setSubmitMessage(orderMessage);
+      setSubmitErrorStatus(error.status || 0);
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   if (!canPreOrder) {
@@ -87,6 +149,7 @@ export default function PreOrderForm({ batch }) {
                     type="text"
                     name="name"
                     autoComplete="name"
+                    maxLength={50}
                     required
                     value={buyer.name}
                     onChange={updateBuyer}
@@ -100,6 +163,7 @@ export default function PreOrderForm({ batch }) {
                     type="tel"
                     name="phone"
                     autoComplete="tel"
+                    maxLength={20}
                     required
                     value={buyer.phone}
                     onChange={updateBuyer}
@@ -113,6 +177,7 @@ export default function PreOrderForm({ batch }) {
                   <textarea
                     name="address"
                     autoComplete="street-address"
+                    maxLength={100}
                     required
                     rows={3}
                     value={buyer.address}
@@ -120,6 +185,37 @@ export default function PreOrderForm({ batch }) {
                     className="w-full rounded-xl border border-[#174f38]/15 bg-[#fbfcf8] px-4 py-3 outline-none focus:border-[#2f7d4f] focus:ring-2 focus:ring-[#2f7d4f]/15"
                   />
                 </label>
+
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <label className="block">
+                    <span className="mb-2 block text-sm font-bold text-[#1b2820]">City</span>
+                    <input
+                      type="text"
+                      name="city"
+                      required
+                      minLength={2}
+                      maxLength={50}
+                      value={buyer.city}
+                      onChange={updateBuyer}
+                      className="h-12 w-full rounded-xl border border-[#174f38]/15 bg-[#fbfcf8] px-4 outline-none focus:border-[#2f7d4f] focus:ring-2 focus:ring-[#2f7d4f]/15"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="mb-2 block text-sm font-bold text-[#1b2820]">Postcode</span>
+                    <input
+                      type="text"
+                      name="postcode"
+                      inputMode="numeric"
+                      pattern="[0-9]{4}"
+                      maxLength={4}
+                      required
+                      value={buyer.postcode}
+                      onChange={updateBuyer}
+                      placeholder="4 digits"
+                      className="h-12 w-full rounded-xl border border-[#174f38]/15 bg-[#fbfcf8] px-4 outline-none focus:border-[#2f7d4f] focus:ring-2 focus:ring-[#2f7d4f]/15"
+                    />
+                  </label>
+                </div>
 
                 <label className="block">
                   <span className="mb-2 block text-sm font-bold text-[#1b2820]">Delivery note <span className="font-normal text-[#68766d]">(optional)</span></span>
@@ -137,7 +233,7 @@ export default function PreOrderForm({ batch }) {
                   Review pre-order <ArrowRight size={18} />
                 </button>
                 <p className="text-center text-xs leading-5 text-[#68766d]">
-                  This is a preview only. No order or payment will be submitted.
+                  Sign in is required to place an order. Payment is handled securely by SSLCommerz.
                 </p>
               </form>
             ) : (
@@ -160,13 +256,30 @@ export default function PreOrderForm({ batch }) {
                   <div className="flex justify-between gap-4 border-t border-[#174f38]/10 pt-4 text-base"><dt className="font-black text-[#174f38]">Estimated total</dt><dd className="font-black text-[#174f38]">৳{orderTotal}</dd></div>
                 </dl>
 
-                <p className="mt-6 rounded-xl bg-[#fff7e6] p-4 text-sm leading-6 text-[#765b22]">
-                  Preview only — this pre-order has not been placed or sent to the farmer.
+                <p className="mt-6 rounded-xl bg-[#edf4e9] p-4 text-sm leading-6 text-[#174f38]">
+                  Confirm to reserve this quantity and continue to secure payment.
                 </p>
 
-                <button type="button" onClick={() => setIsReviewing(false)} className="mt-6 inline-flex min-h-11 items-center gap-2 font-bold text-[#174f38] hover:text-[#2f7d4f]">
-                  <ArrowLeft size={17} /> Edit details
-                </button>
+                {submitMessage && (
+                  <p role="alert" className="mt-4 rounded-xl bg-[#fff7e6] p-4 text-sm leading-6 text-[#765b22]">
+                    {submitMessage}
+                    {createdOrderId && (
+                      <> <Link href="/dashboard/user/orders" className="font-black underline">View your order</Link></>
+                    )}
+                    {submitErrorStatus === 401 && (
+                      <> <Link href="/login" className="font-black underline">Sign in</Link></>
+                    )}
+                  </p>
+                )}
+
+                <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+                  <button type="button" onClick={() => setIsReviewing(false)} disabled={isSubmitting} className="inline-flex min-h-11 items-center gap-2 font-bold text-[#174f38] hover:text-[#2f7d4f] disabled:opacity-50">
+                    <ArrowLeft size={17} /> Edit details
+                  </button>
+                  <button type="button" onClick={submitPreOrder} disabled={isSubmitting} className="btn-primary disabled:pointer-events-none disabled:opacity-60">
+                    {isSubmitting ? "Submitting..." : "Place order and pay"} <ArrowRight size={18} />
+                  </button>
+                </div>
               </div>
             )}
           </section>

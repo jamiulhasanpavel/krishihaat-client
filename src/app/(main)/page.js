@@ -1,13 +1,31 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { ArrowRight, ShoppingBasket, CreditCard, Truck, SearchCheck, ShieldCheck, Sprout } from "lucide-react";
 import BatchCard from "@/components/batches/BatchCard";
-import { demoBatches, demoCrops } from "@/constants/demoData";
+import { demoCrops } from "@/constants/demoData";
+import { apiFetch } from "@/lib/api";
 
 export default function HomePage() {
+  const [batches, setBatches] = useState([]);
+  const [batchesLoading, setBatchesLoading] = useState(true);
+  const [batchError, setBatchError] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    apiFetch("/api/batches?limit=9&sort=harvest-asc", { signal: controller.signal })
+      .then((data) => setBatches(data?.items || []))
+      .catch((error) => {
+        if (error.name !== "AbortError") setBatchError(error.message);
+      })
+      .finally(() => setBatchesLoading(false));
+
+    return () => controller.abort();
+  }, []);
+
   return (
     <>
       <section className="relative isolate min-h-[680px] overflow-hidden bg-[#174f38] text-white">
@@ -47,12 +65,23 @@ export default function HomePage() {
             <Link href="/batches" className="hidden items-center gap-2 font-black text-[#174f38] sm:flex">View all <ArrowRight size={18} /></Link>
           </div>
           <div className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {demoBatches
-              .filter((batch) => batch.status === "open" && batch.availableKg > 0)
-              .sort((a, b) => a.harvestDate.localeCompare(b.harvestDate))
-              .slice(0, 9)
-              .map((batch, index) => <BatchCard key={batch.id} batch={batch} index={index} />)}
+            {batches.map((batch, index) => <BatchCard key={batch.id} batch={batch} index={index} />)}
           </div>
+          {batchesLoading && (
+            <p role="status" className="mt-8 text-center text-sm font-bold text-[#68766d]">
+              Loading available harvests...
+            </p>
+          )}
+          {!batchesLoading && batchError && (
+            <p role="alert" className="mt-8 rounded-xl bg-[#fff7e6] p-4 text-center text-sm text-[#765b22]">
+              Available harvests could not be loaded: {batchError}
+            </p>
+          )}
+          {!batchesLoading && !batchError && batches.length === 0 && (
+            <p className="mt-8 text-center text-sm text-[#68766d]">
+              No open harvests are listed right now. Check back soon.
+            </p>
+          )}
         </div>
       </section>
 

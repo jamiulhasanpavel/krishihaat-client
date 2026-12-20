@@ -44,3 +44,18 @@ npm run dev:wasm
 ```
 
 For a local production build with the same fallback, run `npm run build:wasm`. Standard `dev` and `build` scripts remain unchanged for environments where the native compiler is allowed.
+
+## Backend connection
+
+Set `NEXT_PUBLIC_API_URL` in the client `.env` file to the backend origin, for example
+`http://localhost:5000`. Start the KrishiHaat server before using login or registration.
+Authentication and session cookies are handled by Better Auth on the backend. The home
+page and harvest catalog/details use the live batch API; buyer orders and operator batch
+management use authenticated backend APIs. Operator permissions are assigned on the
+server, so choosing the operator account type during registration does not grant access.
+
+Checkout creates an order and starts SSLCommerz payment. Configure the backend's
+SSLCommerz environment variables for payment gateway redirects. If gateway setup is
+unavailable, the saved order remains visible in the buyer dashboard. Crop showcase cards,
+admin analytics, operator verification, and operator-side buyer reservations are still
+demo-only or unavailable because the backend does not expose those APIs.

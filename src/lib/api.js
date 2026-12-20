@@ -1,19 +1,48 @@
 const API_ORIGIN = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 export async function apiFetch(path, options = {}) {
+  const { auth = false, ...requestOptions } = options;
+  const headers = {
+    "Content-Type": "application/json",
+    ...requestOptions.headers,
+  };
+
+  if (auth) {
+    const tokenResponse = await fetch(`${API_ORIGIN}/api/auth/token`, {
+      credentials: "include",
+      cache: "no-store",
+      signal: requestOptions.signal,
+    });
+    const tokenBody = await tokenResponse.json().catch(() => null);
+
+    if (!tokenResponse.ok || typeof tokenBody?.token !== "string") {
+      const error = new Error(tokenResponse.status === 401
+        ? "Please sign in to continue."
+        : tokenBody?.message || "Could not verify your session.");
+      error.status = tokenResponse.status;
+      throw error;
+    }
+
+    headers.Authorization = `Bearer ${tokenBody.token}`;
+  }
+
   const response = await fetch(`${API_ORIGIN}${path}`, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
+    ...requestOptions,
+    headers,
   });
 
-  const body = await response.json().catch(() => null);
+  let body;
+  try {
+    body = await response.json();
+  } catch {
+    if (response.ok) throw new Error("The server returned an invalid response.");
+    body = null;
+  }
 
   if (!response.ok) {
-    const message = body?.message || "The server request failed.";
-    throw new Error(message);
+    const error = new Error(body?.message || "The server request failed.");
+    error.status = response.status;
+    throw error;
   }
 
   return body?.data;
