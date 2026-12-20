@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, Search, SlidersHorizontal, X } from "lucide-react";
 import BatchCard from "@/components/batches/BatchCard";
-import { demoBatches } from "@/constants/demoData";
+import { apiFetch } from "@/lib/api";
 
 const PAGE_SIZE = 6;
 
@@ -13,43 +13,51 @@ export default function BatchListing({ initialSearch = "" }) {
   const [district, setDistrict] = useState("");
   const [sort, setSort] = useState("harvest-asc");
   const [page, setPage] = useState(1);
+  const [batches, setBatches] = useState([]);
+  const [pagination, setPagination] = useState({ page: 1, limit: PAGE_SIZE, totalItems: 0, totalPages: 1 });
+  const [categories, setCategories] = useState([]);
+  const [districts, setDistricts] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  const categories = useMemo(
-    () => [...new Set(demoBatches.map((batch) => batch.category))].sort(),
-    [],
-  );
-  const districts = useMemo(
-    () => [...new Set(demoBatches.map((batch) => batch.district))].sort(),
-    [],
-  );
-
-  const filteredBatches = useMemo(() => {
-    const query = search.trim().toLocaleLowerCase();
-    const matches = demoBatches.filter((batch) => {
-      const searchableText = `${batch.title} ${batch.cropName} ${batch.farmName} ${batch.district}`.toLocaleLowerCase();
-
-      return (
-        batch.status === "open" &&
-        (!query || searchableText.includes(query)) &&
-        (!category || batch.category === category) &&
-        (!district || batch.district === district)
-      );
+  useEffect(() => {
+    const controller = new AbortController();
+    const params = new URLSearchParams({
+      page: String(page),
+      limit: String(PAGE_SIZE),
+      sort,
     });
+    if (search.trim()) params.set("q", search.trim());
+    if (category) params.set("category", category);
+    if (district) params.set("district", district);
 
-    return matches.sort((a, b) => {
-      if (sort === "price-asc") return a.pricePerKg - b.pricePerKg;
-      if (sort === "price-desc") return b.pricePerKg - a.pricePerKg;
-      if (sort === "harvest-desc") return b.harvestDate.localeCompare(a.harvestDate);
-      return a.harvestDate.localeCompare(b.harvestDate);
-    });
-  }, [category, district, search, sort]);
+    apiFetch(`/api/batches?${params}`, { signal: controller.signal })
+      .then((data) => {
+        setError("");
+        setBatches(data.items || []);
+        setPagination(data.pagination || { page: 1, limit: PAGE_SIZE, totalItems: 0, totalPages: 1 });
+      })
+      .catch((fetchError) => {
+        if (fetchError.name !== "AbortError") setError(fetchError.message);
+      })
+      .finally(() => setIsLoading(false));
 
-  const pageCount = Math.ceil(filteredBatches.length / PAGE_SIZE);
+    return () => controller.abort();
+  }, [category, district, page, search, sort]);
+
+  useEffect(() => {
+    apiFetch("/api/batches?limit=100&sort=harvest-asc")
+      .then((data) => {
+        const items = data?.items || [];
+        setCategories([...new Set(items.map((batch) => batch.category).filter(Boolean))].sort());
+        setDistricts([...new Set(items.map((batch) => batch.district).filter(Boolean))].sort());
+      })
+      .catch(() => {});
+  }, []);
+
+  const pageCount = pagination.totalPages || 1;
   const currentPage = Math.min(page, Math.max(pageCount, 1));
-  const visibleBatches = filteredBatches.slice(
-    (currentPage - 1) * PAGE_SIZE,
-    currentPage * PAGE_SIZE,
-  );
+  const visibleBatches = batches;
   const filtersActive = Boolean(search.trim() || category || district);
 
   function resetFilters() {
@@ -141,8 +149,8 @@ export default function BatchListing({ initialSearch = "" }) {
 
             <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#174f38]/10 pt-4">
               <p className="text-sm text-[#68766d]" aria-live="polite">
-                <strong className="text-[#174f38]">{filteredBatches.length}</strong>{" "}
-                {filteredBatches.length === 1 ? "harvest" : "harvests"} found
+                <strong className="text-[#174f38]">{pagination.totalItems}</strong>{" "}
+                {pagination.totalItems === 1 ? "harvest" : "harvests"} found
               </p>
               {filtersActive && (
                 <button
@@ -156,7 +164,17 @@ export default function BatchListing({ initialSearch = "" }) {
             </div>
           </div>
 
-          {visibleBatches.length > 0 ? (
+          {error ? (
+            <div className="mt-8 rounded-[24px] border border-[#b54a3a]/20 bg-white px-6 py-16 text-center">
+              <h2 className="text-xl font-black text-[#174f38]">Harvests could not be loaded</h2>
+              <p className="mt-2 text-sm leading-6 text-[#68766d]">{error}</p>
+              <p className="mt-2 text-xs text-[#68766d]">Check that the KrishiHaat server is running and NEXT_PUBLIC_API_URL is configured.</p>
+            </div>
+          ) : isLoading ? (
+            <div className="mt-8 rounded-[24px] border border-[#174f38]/10 bg-white px-6 py-16 text-center text-sm font-bold text-[#68766d]">
+              Loading harvests...
+            </div>
+          ) : visibleBatches.length > 0 ? (
             <>
               <div className="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
                 {visibleBatches.map((batch, index) => (

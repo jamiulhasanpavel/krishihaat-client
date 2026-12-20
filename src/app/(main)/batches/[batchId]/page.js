@@ -2,17 +2,17 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, CalendarDays, MapPin, PackageCheck, ShieldCheck, Truck } from "lucide-react";
-import { demoBatches } from "@/constants/demoData";
-
-export function generateStaticParams() {
-  return demoBatches.map((batch) => ({ batchId: batch.id }));
-}
+import { apiFetch } from "@/lib/api";
 
 export default async function BatchDetailsPage({ params }) {
   const { batchId } = await params;
-  const batch = demoBatches.find((item) => item.id === batchId);
-
-  if (!batch) notFound();
+  let batch;
+  try {
+    batch = await apiFetch(`/api/batches/${batchId}`, { cache: "no-store" });
+  } catch (error) {
+    if (error.message === "Batch not found" || error.message === "Invalid batch ID") notFound();
+    throw error;
+  }
 
   const harvestDate = new Date(`${batch.harvestDate}T00:00:00`).toLocaleDateString("en-US", {
     month: "long",
@@ -36,7 +36,7 @@ export default async function BatchDetailsPage({ params }) {
           <div>
             <div className="relative aspect-[4/3] overflow-hidden rounded-[28px] bg-[#edf4e9]">
               <Image
-                src={batch.image}
+                src={batch.image || "https://images.unsplash.com/photo-1595855759920-86582396756a?auto=format&fit=crop&w=1200&q=85"}
                 alt={batch.title}
                 fill
                 priority

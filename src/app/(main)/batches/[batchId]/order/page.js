@@ -1,16 +1,16 @@
 import { notFound } from "next/navigation";
 import PreOrderForm from "@/components/batches/PreOrderForm";
-import { demoBatches } from "@/constants/demoData";
-
-export function generateStaticParams() {
-  return demoBatches.map((batch) => ({ batchId: batch.id }));
-}
+import { apiFetch } from "@/lib/api";
 
 export default async function PreOrderPage({ params }) {
   const { batchId } = await params;
-  const batch = demoBatches.find((item) => item.id === batchId);
-
-  if (!batch) notFound();
+  let batch;
+  try {
+    batch = await apiFetch(`/api/batches/${batchId}`, { cache: "no-store" });
+  } catch (error) {
+    if (error.message === "Batch not found" || error.message === "Invalid batch ID") notFound();
+    throw error;
+  }
 
   return <PreOrderForm batch={batch} />;
 }

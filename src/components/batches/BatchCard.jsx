@@ -8,6 +8,7 @@ import { CalendarDays, MapPin, PackageCheck, ArrowUpRight } from "lucide-react";
 export default function BatchCard({ batch, index = 0 }) {
   const soldOut = batch.availableKg <= 0;
   const formattedDate = new Date(batch.harvestDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  const imageSrc = batch.image || "https://images.unsplash.com/photo-1595855759920-86582396756a?auto=format&fit=crop&w=900&q=85";
 
   return (
     <motion.article
@@ -19,7 +20,7 @@ export default function BatchCard({ batch, index = 0 }) {
       className="group flex h-full flex-col overflow-hidden rounded-[24px] border border-[#174f38]/10 bg-white shadow-[0_12px_35px_rgba(27,40,32,0.07)]"
     >
       <div className="relative h-56 overflow-hidden bg-[#edf2e9]">
-        <Image src={batch.image} alt={batch.title} fill sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw" className="object-cover transition duration-500 group-hover:scale-105" />
+        <Image src={imageSrc} alt={batch.title} fill sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw" className="object-cover transition duration-500 group-hover:scale-105" />
         {soldOut && <span className="absolute left-4 top-4 rounded-full bg-[#b54a3a] px-3 py-1.5 text-xs font-black text-white">Sold Out</span>}
         <span className="absolute right-4 top-4 rounded-full bg-white/95 px-3 py-1.5 text-xs font-black text-[#174f38]">{batch.category}</span>
       </div>
