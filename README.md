@@ -57,8 +57,9 @@ server, so choosing the operator account type during registration does not grant
 Checkout creates an order and starts SSLCommerz payment. Configure the backend's
 SSLCommerz environment variables for payment gateway redirects. If gateway setup is
 unavailable, the saved order remains visible in the buyer dashboard. Crop showcase cards,
-admin analytics, operator verification, and operator-side buyer reservations are still
-demo-only or unavailable because the backend does not expose those APIs.
+user/order admin analytics, operator verification, and operator-side buyer reservations
+are still demo-only or unavailable because the backend does not expose those APIs. Admin
+catalogue statistics are available through the protected admin overview API.
 
 The AI Assistant is available to signed-in users and requires `GEMINI_API_KEY` on the
 backend. Chat history stays in the current page; only the latest four complete turns are

@@ -30,12 +30,12 @@ export default function HomePage() {
     <>
       <section className="relative isolate min-h-[680px] overflow-hidden bg-[#174f38] text-white">
         <Image
-          src="https://images.unsplash.com/photo-1500937386664-56d1dfef3854?auto=format&fit=crop&w=1800&q=85"
-          alt="Green farm field"
+          src="/images/market-fresh-harvest.png"
+          alt="A farming family sharing their fresh harvest at the farm"
           fill
           priority
           sizes="100vw"
-          className="object-cover opacity-25"
+          className="object-cover opacity-50"
         />
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_75%_35%,rgba(243,187,69,0.18),transparent_28%),linear-gradient(90deg,rgba(12,54,37,0.96),rgba(23,79,56,0.45))]" />
         <div className="container-shell relative flex min-h-[680px] items-center py-20">
