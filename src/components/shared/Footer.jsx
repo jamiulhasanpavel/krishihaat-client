@@ -2,6 +2,8 @@ import Link from "next/link";
 import { Mail, MapPin, Phone } from "lucide-react";
 import BrandLogo from "./BrandLogo";
 
+const cropCategories = ["Fruit", "Vegetable", "Rice & Grain", "Honey & Dairy", "Spice", "Fish"];
+
 export default function Footer() {
   return (
     <footer className="bg-[#123929] text-white">
@@ -14,14 +16,22 @@ export default function Footer() {
           <h3 className="mb-4 font-black">Explore</h3>
           <div className="flex flex-col gap-3 text-sm text-[#d1dfd5]">
             <Link href="/batches">Harvest Batches</Link>
-            <Link href="/about">How It Works</Link>
+            <Link href="/#how-it-works">How It Works</Link>
             <Link href="/ai-assistant">AI Assistant</Link>
           </div>
         </div>
         <div>
           <h3 className="mb-4 font-black">Crop Categories</h3>
           <div className="flex flex-col gap-3 text-sm text-[#d1dfd5]">
-            <span>Fruit</span><span>Vegetable</span><span>Rice & Grain</span><span>Honey & Dairy</span>
+            {cropCategories.map((category) => (
+              <Link
+                key={category}
+                href={`/batches?category=${encodeURIComponent(category)}`}
+                className="transition hover:text-white"
+              >
+                {category}
+              </Link>
+            ))}
           </div>
         </div>
         <div>

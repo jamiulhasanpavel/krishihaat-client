@@ -7,15 +7,15 @@ import { apiFetch } from "@/lib/api";
 
 const PAGE_SIZE = 6;
 
-export default function BatchListing({ initialSearch = "" }) {
+export default function BatchListing({ initialSearch = "", initialCategory = "" }) {
   const [search, setSearch] = useState(initialSearch);
-  const [category, setCategory] = useState("");
+  const [category, setCategory] = useState(initialCategory);
   const [district, setDistrict] = useState("");
   const [sort, setSort] = useState("harvest-asc");
   const [page, setPage] = useState(1);
   const [batches, setBatches] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: PAGE_SIZE, totalItems: 0, totalPages: 1 });
-  const [categories, setCategories] = useState([]);
+  const [categories, setCategories] = useState(initialCategory ? [initialCategory] : []);
   const [districts, setDistricts] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
@@ -51,11 +51,14 @@ export default function BatchListing({ initialSearch = "" }) {
       .then((data) => {
         const items = data?.items || [];
         setFilterError("");
-        setCategories([...new Set(items.map((batch) => batch.category).filter(Boolean))].sort());
+        setCategories([...new Set([
+          ...items.map((batch) => batch.category),
+          initialCategory,
+        ].filter(Boolean))].sort());
         setDistricts([...new Set(items.map((batch) => batch.district).filter(Boolean))].sort());
       })
       .catch((fetchError) => setFilterError(fetchError.message));
-  }, []);
+  }, [initialCategory]);
 
   const pageCount = pagination.totalPages || 1;
   const currentPage = Math.min(page, Math.max(pageCount, 1));

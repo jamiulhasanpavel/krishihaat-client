@@ -40,7 +40,10 @@ export async function apiFetch(path, options = {}) {
   }
 
   if (!response.ok) {
-    const error = new Error(body?.message || "The server request failed.");
+    const message = response.status === 401
+      ? "Please sign in to continue."
+      : body?.message || "The server request failed.";
+    const error = new Error(message);
     error.status = response.status;
     throw error;
   }

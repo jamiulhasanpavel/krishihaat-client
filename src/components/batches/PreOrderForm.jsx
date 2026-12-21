@@ -48,6 +48,16 @@ export default function PreOrderForm({ batch }) {
     let order;
 
     try {
+      const paymentReadiness = await apiFetch("/api/payments/readiness", {
+        auth: true,
+      });
+      if (paymentReadiness?.available !== true) {
+        setSubmitMessage(
+          "Online payment is not configured yet. No order has been placed. Please contact the site administrator.",
+        );
+        return;
+      }
+
       order = await apiFetch("/api/orders", {
         method: "POST",
         auth: true,

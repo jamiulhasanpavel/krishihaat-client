@@ -11,7 +11,7 @@ const pageContent = {
     title: "My pre-orders",
     description: "Review your current and past harvest reservations.",
     emptyTitle: "No orders to show yet",
-    emptyDescription: "Your pre-orders will appear here when order processing is connected.",
+    emptyDescription: "Your harvest reservations will appear here after you place an order.",
     icon: ShoppingBasket,
   },
   payments: {
@@ -19,7 +19,7 @@ const pageContent = {
     title: "Payment history",
     description: "Keep track of payments and receipts for your harvest orders.",
     emptyTitle: "No payment records yet",
-    emptyDescription: "Payment records will appear here when payment processing is connected.",
+    emptyDescription: "A payment record will appear here after you start a checkout.",
     icon: CreditCard,
   },
 };
@@ -27,25 +27,24 @@ const pageContent = {
 export default function BuyerActivityPage({ type }) {
   const content = pageContent[type];
   const Icon = content.icon;
-  const [orders, setOrders] = useState([]);
+  const [activity, setActivity] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
 
   useEffect(() => {
     const controller = new AbortController();
-    apiFetch("/api/orders?limit=100", { auth: true, signal: controller.signal })
-      .then((data) => setOrders(data?.items || []))
+    const endpoint = type === "payments"
+      ? "/api/payments?limit=100"
+      : "/api/orders?limit=100";
+    apiFetch(endpoint, { auth: true, signal: controller.signal })
+      .then((data) => setActivity(data?.items || []))
       .catch((fetchError) => {
         if (fetchError.name !== "AbortError") setError(fetchError);
       })
       .finally(() => setIsLoading(false));
 
     return () => controller.abort();
-  }, []);
-
-  const visibleOrders = type === "payments"
-    ? orders.filter((order) => order.paymentStatus)
-    : orders;
+  }, [type]);
 
   return (
     <div className="container-shell py-8 sm:py-12">
@@ -85,7 +84,7 @@ export default function BuyerActivityPage({ type }) {
           <div>
             <p className="eyebrow">{content.label}</p>
             <h2 className="mt-2 text-2xl font-black text-[#174f38]">
-              {visibleOrders.length ? `${content.label} (${visibleOrders.length})` : content.emptyTitle}
+              {activity.length ? `${content.label} (${activity.length})` : content.emptyTitle}
             </h2>
           </div>
             <span className="rounded-full bg-[#edf4e9] px-3 py-1.5 text-xs font-bold text-[#174f38]">
@@ -102,9 +101,30 @@ export default function BuyerActivityPage({ type }) {
             <p role="status" className="mt-6 rounded-2xl bg-[#fbfcf8] p-8 text-center text-sm font-bold text-[#68766d]">
               Loading your account activity...
             </p>
-          ) : visibleOrders.length ? (
+          ) : activity.length ? type === "payments" ? (
             <div className="mt-6 space-y-3">
-              {visibleOrders.map((order) => (
+              {activity.map((payment) => (
+                <article key={payment.id} className="rounded-2xl border border-[#174f38]/10 bg-[#fbfcf8] p-5">
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div>
+                      <h3 className="font-black text-[#174f38]">Payment for order {payment.orderId.slice(-8)}</h3>
+                      <p className="mt-1 text-sm text-[#68766d]">
+                        Transaction {payment.transactionId} · {new Date(payment.createdAt).toLocaleDateString()}
+                      </p>
+                    </div>
+                    <p className="font-black text-[#174f38]">
+                      {payment.currency === "BDT" ? "৳" : `${payment.currency} `}{payment.amount}
+                    </p>
+                  </div>
+                  <span className="mt-4 inline-flex rounded-full bg-white px-3 py-1.5 text-xs font-bold capitalize text-[#536259]">
+                    {payment.status.replaceAll("_", " ")}
+                  </span>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <div className="mt-6 space-y-3">
+              {activity.map((order) => (
                 <article key={order.id} className="rounded-2xl border border-[#174f38]/10 bg-[#fbfcf8] p-5">
                   <div className="flex flex-wrap items-start justify-between gap-4">
                     <div>
@@ -122,7 +142,41 @@ export default function BuyerActivityPage({ type }) {
                     <span className="rounded-full bg-white px-3 py-1.5 text-[#536259]">
                       Payment: {order.paymentStatus}
                     </span>
+                    <span className="rounded-full bg-white px-3 py-1.5 capitalize text-[#536259]">
+                      Harvest: {(order.batchStatus || "unavailable").replaceAll("_", " ")}
+                    </span>
                   </div>
+                  {order.paymentStatus === "paid" && (
+                    <ol aria-label="Harvest delivery progress" className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      {[
+                        ["confirmed", "Paid"],
+                        ["ready", "Preparing"],
+                        ["dispatched", "On the way"],
+                        ["delivered", "Delivered"],
+                      ].map(([status, label], index) => {
+                        const currentStep = order.batchStatus === "delivered" ? 3
+                          : order.batchStatus === "dispatched" ? 2
+                            : order.batchStatus === "ready" ? 1
+                              : 0;
+                        const isComplete = index <= currentStep;
+                        return (
+                          <li
+                            key={status}
+                            className={`rounded-lg px-3 py-2 text-center text-xs font-bold ${
+                              isComplete ? "bg-[#edf4e9] text-[#174f38]" : "bg-white text-[#8a978e]"
+                            }`}
+                          >
+                            {label}
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  )}
+                  {order.paymentStatus !== "paid" && (
+                    <p className="mt-4 text-xs leading-5 text-[#68766d]">
+                      Delivery progress starts after payment is confirmed.
+                    </p>
+                  )}
                 </article>
               ))}
             </div>

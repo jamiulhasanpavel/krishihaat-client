@@ -13,13 +13,20 @@ const operatorStats = [
 
 export default function OperatorDashboardPage() {
   const [batches, setBatches] = useState([]);
+  const [orders, setOrders] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
-    apiFetch("/api/operator/batches?limit=100", { auth: true, signal: controller.signal })
-      .then((data) => setBatches(data?.items || []))
+    Promise.all([
+      apiFetch("/api/operator/batches?limit=100", { auth: true, signal: controller.signal }),
+      apiFetch("/api/operator/orders?limit=100", { auth: true, signal: controller.signal }),
+    ])
+      .then(([batchData, orderData]) => {
+        setBatches(batchData?.items || []);
+        setOrders(orderData?.items || []);
+      })
       .catch((fetchError) => {
         if (fetchError.name !== "AbortError") setError(fetchError.message);
       })
@@ -31,7 +38,7 @@ export default function OperatorDashboardPage() {
   const stats = {
     active: batches.filter((batch) => ["open", "ready", "dispatched"].includes(batch.status)).length,
     stock: batches.reduce((total, batch) => total + batch.availableKg, 0),
-    orders: "—",
+    orders: orders.length,
   };
 
   return (
@@ -56,10 +63,10 @@ export default function OperatorDashboardPage() {
         <div>
           <div className="flex flex-wrap items-center gap-3">
             <h2 id="verification-heading" className="text-lg font-black text-[#765b22]">Operator verification</h2>
-            <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-[#765b22]">Review service not available</span>
+            <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-[#174f38]">Approved</span>
           </div>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-[#765b22]">
-            Verification records are not available in this preview. Your verification status will appear here after account and operator review services are connected.
+            Your operator account has been verified. Published harvests and customer reservations are connected to the marketplace.
           </p>
         </div>
       </section>
@@ -85,33 +92,54 @@ export default function OperatorDashboardPage() {
               </span>
             </div>
             <p className="mt-4 text-xs leading-5 text-[#8a978e]">
-              {key === "orders" ? "Order lists are not exposed to operator accounts yet" : "From your saved batches"}
+              {key === "orders" ? "Reservations across your batches" : "From your saved batches"}
             </p>
           </article>
         ))}
       </div>
 
       <section className="mt-7 rounded-[24px] border border-[#174f38]/10 bg-white p-6 shadow-[0_8px_24px_rgba(27,40,32,0.04)] sm:p-8">
-        <p className="eyebrow">Farm activity</p>
-        <h2 className="mt-2 text-2xl font-black text-[#174f38]">Your batches and reservations</h2>
-        <div className="mt-6 rounded-2xl border border-dashed border-[#174f38]/20 bg-[#fbfcf8] px-5 py-10 text-center">
-          <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-[#edf4e9] text-[#2f7d4f]">
-            <Sprout size={24} />
-          </span>
-          <h3 className="mt-4 text-lg font-black text-[#174f38]">
-            {isLoading ? "Loading your batches..." : batches.length ? `${batches.length} saved batch${batches.length === 1 ? "" : "es"}` : "No operator activity to show yet"}
-          </h3>
-          <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-[#68766d]">
-            {batches.length
-              ? "Your batch records and stock totals are connected to the backend."
-              : "Create a batch to see your farm activity here. Buyer reservation details are not currently available to operators."}
-          </p>
-          {batches.length > 0 && (
-            <Link href="/dashboard/operator/batches" className="btn-primary mt-5">
-              View your batches <ArrowRight size={17} />
-            </Link>
-          )}
+        <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="eyebrow">Farm activity</p>
+            <h2 className="mt-2 text-2xl font-black text-[#174f38]">Recent buyer orders</h2>
+          </div>
+          <Link href="/dashboard/operator/orders" className="inline-flex items-center gap-2 text-sm font-black text-[#174f38]">
+            View all orders <ArrowRight size={17} />
+          </Link>
         </div>
+        {isLoading ? (
+          <p role="status" className="mt-6 rounded-2xl bg-[#fbfcf8] p-8 text-center text-sm font-bold text-[#68766d]">
+            Loading your farm activity...
+          </p>
+        ) : orders.length ? (
+          <div className="mt-6 space-y-3">
+            {orders.slice(0, 5).map((order) => (
+              <article key={order.id} className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-[#fbfcf8] p-4">
+                <div>
+                  <h3 className="font-black text-[#174f38]">{order.batch?.title || "Harvest order"}</h3>
+                  <p className="mt-1 text-sm text-[#68766d]">{order.buyerName} · {order.quantityKg} kg</p>
+                </div>
+                <p className="text-sm font-bold capitalize text-[#174f38]">
+                  {order.status.replaceAll("_", " ")} · ৳{order.total}
+                </p>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <div className="mt-6 rounded-2xl border border-dashed border-[#174f38]/20 bg-[#fbfcf8] px-5 py-10 text-center">
+            <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-[#edf4e9] text-[#2f7d4f]">
+              <Sprout size={24} />
+            </span>
+            <h3 className="mt-4 text-lg font-black text-[#174f38]">No buyer orders yet</h3>
+            <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-[#68766d]">
+              Orders from your published harvests will appear here.
+            </p>
+            <Link href="/dashboard/operator/batches" className="btn-primary mt-5">
+              Manage batches <ArrowRight size={17} />
+            </Link>
+          </div>
+        )}
       </section>
     </div>
   );

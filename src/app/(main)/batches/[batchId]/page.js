@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, CalendarDays, MapPin, PackageCheck, ShieldCheck, Truck } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import BatchProgress from "@/components/batches/BatchProgress";
 
 export default async function BatchDetailsPage({ params }) {
   const { batchId } = await params;
@@ -97,6 +98,9 @@ export default async function BatchDetailsPage({ params }) {
                   <div>
                     <p className="text-xs font-bold text-[#68766d]">Available</p>
                     <p className="mt-1 font-black text-[#174f38]">{batch.availableKg} kg</p>
+                    {batch.totalKg > 0 && (
+                      <p className="mt-1 text-xs text-[#68766d]">of {batch.totalKg} kg offered</p>
+                    )}
                   </div>
                 </div>
                 <div className="flex items-start gap-3 rounded-2xl bg-[#fbfcf8] p-4">
@@ -106,6 +110,10 @@ export default async function BatchDetailsPage({ params }) {
                     <p className="mt-1 font-black text-[#174f38]">৳{batch.deliveryCharge}</p>
                   </div>
                 </div>
+              </div>
+
+              <div className="mt-5">
+                <BatchProgress batch={batch} />
               </div>
 
               <div className="mt-7 flex items-end justify-between border-t border-[#174f38]/10 pt-6">

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { CreditCard, Home, LayoutDashboard, LogOut, Menu, PackageCheck, ReceiptText, ShoppingBasket, ShieldCheck, Sprout, Store, X } from "lucide-react";
+import { ClipboardList, CreditCard, Home, LayoutDashboard, LogOut, Menu, PackageCheck, ReceiptText, ShoppingBasket, ShieldCheck, Sprout, Store, X } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import BrandLogo from "@/components/shared/BrandLogo";
 
@@ -20,6 +20,11 @@ const buyerLinks = [
 
 const operatorLinks = [
   { href: "/dashboard/operator/batches", label: "Manage batches", icon: PackageCheck },
+  { href: "/dashboard/operator/orders", label: "Buyer orders", icon: ClipboardList },
+];
+
+const adminLinks = [
+  { href: "/dashboard/admin/crops", label: "Manage crops", icon: Sprout },
 ];
 
 function getActiveRole(pathname) {
@@ -35,6 +40,13 @@ export default function DashboardShell({ children }) {
   const [authMessage, setAuthMessage] = useState("");
   const { data: session, isPending } = authClient.useSession();
   const role = session?.user?.role || "user";
+  const profileName = session?.user?.name?.trim() || "My account";
+  const profileInitials = profileName
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join("")
+    .toUpperCase();
   const activeRole = getActiveRole(pathname);
   const activeWorkspace = workspaces.find((workspace) => workspace.role === activeRole);
   const availableWorkspaces = workspaces.filter((workspace) => (
@@ -99,9 +111,14 @@ export default function DashboardShell({ children }) {
             <BrandLogo />
           </div>
           <div className="flex items-center gap-3">
-            <span className="hidden max-w-48 truncate text-sm text-[#68766d] md:inline">
-              {session.user.name}
-            </span>
+            <div className="flex min-w-0 items-center gap-2">
+              <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#174f38] text-xs font-black text-white">
+                {profileInitials}
+              </span>
+              <span className="hidden max-w-48 truncate text-sm font-bold text-[#174f38] md:inline">
+                {profileName}
+              </span>
+            </div>
             <button type="button" onClick={handleSignOut} className="inline-flex items-center gap-2 rounded-full border border-[#174f38]/15 px-3 py-2 text-sm font-bold text-[#174f38] transition hover:bg-[#edf4e9]">
               <LogOut size={16} /> <span className="hidden sm:inline">Sign out</span>
             </button>
@@ -186,6 +203,29 @@ export default function DashboardShell({ children }) {
                 })}
               </>
             )}
+            {activeRole === "admin" && (
+              <>
+                <div className="my-4 border-t border-[#174f38]/10" />
+                <p className="px-3 pb-2 text-xs font-black uppercase tracking-[0.14em] text-[#8a978e]">Marketplace tools</p>
+                {adminLinks.map(({ href, label, icon: Icon }) => {
+                  const isActive = pathname === href;
+
+                  return (
+                    <Link
+                      key={href}
+                      href={href}
+                      onClick={() => setMobileMenuOpen(false)}
+                      aria-current={isActive ? "page" : undefined}
+                      className={`flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-bold transition ${
+                        isActive ? "bg-[#174f38] text-white" : "text-[#536259] hover:bg-[#edf4e9] hover:text-[#174f38]"
+                      }`}
+                    >
+                      <Icon size={19} /> {label}
+                    </Link>
+                  );
+                })}
+              </>
+            )}
             <div className="my-4 border-t border-[#174f38]/10" />
             <Link
               href="/dashboard"
@@ -211,7 +251,7 @@ export default function DashboardShell({ children }) {
             </p>
           )}
           <p className="mt-4 rounded-xl bg-[#edf4e9] p-3 text-xs leading-5 text-[#536259]">
-            Harvest listings, buyer orders, and operator batches use live backend data. Operator verification and reservation lists are not available yet.
+            Harvest listings, buyer orders, operator batches, crop management, and admin verification use live backend data.
           </p>
           {authMessage && <p className="mt-4 text-sm text-[#b54a3a]" role="alert">{authMessage}</p>}
         </aside>

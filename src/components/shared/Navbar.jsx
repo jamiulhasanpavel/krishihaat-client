@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Menu, X, Bot, LayoutDashboard, LogOut } from "lucide-react";
+import { Menu, X, Bot, ChevronDown, LayoutDashboard, LogOut } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import BrandLogo from "./BrandLogo";
 
@@ -11,7 +11,7 @@ const publicLinks = [
   { href: "/", label: "Home" },
   { href: "/batches", label: "Harvest Batches" },
   { href: "/ai-assistant", label: "AI Assistant", icon: Bot },
-  { href: "/about", label: "About" },
+  { href: "/#how-it-works", label: "How It Works" },
 ];
 
 export default function Navbar() {
@@ -20,6 +20,18 @@ export default function Navbar() {
   const [open, setOpen] = useState(false);
   const [authMessage, setAuthMessage] = useState("");
   const { data: session, isPending } = authClient.useSession();
+  const profileName = session?.user?.name?.trim() || "My account";
+  const profileInitials = profileName
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join("")
+    .toUpperCase();
+  const profileType = session?.user?.role === "admin"
+    ? "Admin"
+    : session?.user?.accountType === "operator"
+      ? "Farmer / Operator"
+      : "Buyer";
 
   async function handleSignOut() {
     setAuthMessage("");
@@ -64,15 +76,35 @@ export default function Navbar() {
           {isPending ? (
             <span className="text-sm text-[#68766d]" role="status">Loading account...</span>
           ) : session ? (
-            <>
-              <span className="max-w-40 truncate text-sm font-bold text-[#174f38]">{session.user.name}</span>
-              <Link href="/dashboard" className="inline-flex items-center gap-2 px-3 py-2 text-sm font-bold text-[#174f38]">
-                <LayoutDashboard size={17} /> Dashboard
-              </Link>
-              <button type="button" onClick={handleSignOut} className="inline-flex items-center gap-2 px-3 py-2 text-sm font-bold text-[#174f38]">
-                <LogOut size={17} /> Sign out
-              </button>
-            </>
+            <details className="group relative">
+              <summary
+                aria-label={`Open ${profileName} profile menu`}
+                className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-full border border-[#174f38]/15 bg-white py-1 pl-1 pr-3 text-[#174f38] transition hover:bg-[#edf4e9]"
+              >
+                <span aria-hidden="true" className="grid h-9 w-9 place-items-center rounded-full bg-[#174f38] text-xs font-black text-white">
+                  {profileInitials}
+                </span>
+                <span className="max-w-36 truncate text-sm font-bold">{profileName}</span>
+                <ChevronDown aria-hidden="true" size={16} className="transition group-open:rotate-180" />
+              </summary>
+              <div className="absolute right-0 top-full z-50 mt-3 w-72 overflow-hidden rounded-2xl border border-[#174f38]/10 bg-white shadow-[0_18px_48px_rgba(27,40,32,0.16)]">
+                <div className="border-b border-[#174f38]/10 bg-[#f7f9f4] p-4">
+                  <p className="truncate font-black text-[#174f38]">{profileName}</p>
+                  {session.user.email && <p className="mt-1 truncate text-sm text-[#68766d]">{session.user.email}</p>}
+                  <span className="mt-3 inline-flex rounded-full bg-[#edf4e9] px-3 py-1 text-xs font-bold text-[#174f38]">
+                    {profileType}
+                  </span>
+                </div>
+                <div className="p-2">
+                  <Link href="/dashboard" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-bold text-[#174f38] transition hover:bg-[#edf4e9]">
+                    <LayoutDashboard size={17} /> Dashboard
+                  </Link>
+                  <button type="button" onClick={handleSignOut} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-bold text-[#174f38] transition hover:bg-[#edf4e9]">
+                    <LogOut size={17} /> Sign out
+                  </button>
+                </div>
+              </div>
+            </details>
           ) : (
             <>
               <Link href="/login" className="px-4 py-2 text-sm font-bold text-[#174f38]">Login</Link>
@@ -109,14 +141,26 @@ export default function Navbar() {
             {isPending ? (
               <p className="mt-3 px-4 py-3 text-sm text-[#68766d]" role="status">Loading account...</p>
             ) : session ? (
-              <div className="mt-3 grid grid-cols-2 gap-3">
-                <Link href="/dashboard" onClick={() => setOpen(false)} className="inline-flex items-center justify-center gap-2 rounded-full border border-[#174f38]/20 px-4 py-3 text-center font-bold text-[#174f38]">
-                  <LayoutDashboard size={17} /> Dashboard
-                </Link>
-                <button type="button" onClick={handleSignOut} className="inline-flex items-center justify-center gap-2 rounded-full border border-[#174f38]/20 px-4 py-3 font-bold text-[#174f38]">
-                  <LogOut size={17} /> Sign out
-                </button>
-              </div>
+              <>
+                <div className="mt-3 flex items-center gap-3 rounded-2xl bg-[#edf4e9] p-4">
+                  <span aria-hidden="true" className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[#174f38] text-sm font-black text-white">
+                    {profileInitials}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate font-black text-[#174f38]">{profileName}</p>
+                    {session.user.email && <p className="truncate text-sm text-[#68766d]">{session.user.email}</p>}
+                    <p className="mt-1 text-xs font-bold text-[#2f7d4f]">{profileType}</p>
+                  </div>
+                </div>
+                <div className="mt-3 grid grid-cols-2 gap-3">
+                  <Link href="/dashboard" onClick={() => setOpen(false)} className="inline-flex items-center justify-center gap-2 rounded-full border border-[#174f38]/20 px-4 py-3 text-center font-bold text-[#174f38]">
+                    <LayoutDashboard size={17} /> Dashboard
+                  </Link>
+                  <button type="button" onClick={handleSignOut} className="inline-flex items-center justify-center gap-2 rounded-full border border-[#174f38]/20 px-4 py-3 font-bold text-[#174f38]">
+                    <LogOut size={17} /> Sign out
+                  </button>
+                </div>
+              </>
             ) : (
               <div className="mt-3 grid grid-cols-2 gap-3">
                 <Link href="/login" onClick={() => setOpen(false)} className="rounded-full border border-[#174f38]/20 px-4 py-3 text-center font-bold text-[#174f38]">Login</Link>

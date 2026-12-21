@@ -6,7 +6,7 @@ import { BANGLADESH_DISTRICTS } from "@/constants/districts";
 import { demoBatches } from "@/constants/demoData";
 import { apiFetch } from "@/lib/api";
 
-const categories = [...new Set(demoBatches.map((batch) => batch.category))].sort();
+const defaultCategories = [...new Set(demoBatches.map((batch) => batch.category))].sort();
 
 const statusActions = {
   draft: [{ status: "open", label: "Publish batch" }],
@@ -31,14 +31,32 @@ const statusLabels = {
 
 export default function OperatorBatchManager() {
   const [batches, setBatches] = useState([]);
+  const [categories, setCategories] = useState(defaultCategories);
   const [message, setMessage] = useState("");
   const [messageIsError, setMessageIsError] = useState(false);
   const [expandedBuyerBatchId, setExpandedBuyerBatchId] = useState(null);
+  const [buyerOrdersByBatch, setBuyerOrdersByBatch] = useState({});
+  const [loadingBuyerBatches, setLoadingBuyerBatches] = useState({});
+  const [buyerOrderErrors, setBuyerOrderErrors] = useState({});
   const [isLoading, setIsLoading] = useState(true);
   const [busyBatchId, setBusyBatchId] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
+    apiFetch("/api/crops", { signal: controller.signal })
+      .then((data) => {
+        const catalogCategories = (Array.isArray(data) ? data : [])
+          .map((crop) => crop.category)
+          .filter(Boolean);
+        setCategories((current) => [...new Set([...current, ...catalogCategories])].sort());
+      })
+      .catch((error) => {
+        if (error.name !== "AbortError") {
+          setMessage(`Could not refresh crop categories: ${error.message}`);
+          setMessageIsError(true);
+        }
+      });
+
     apiFetch("/api/operator/batches?limit=100", { auth: true, signal: controller.signal })
       .then((data) => setBatches(data?.items || []))
       .catch((error) => {
@@ -125,6 +143,35 @@ export default function OperatorBatchManager() {
       setMessageIsError(true);
     } finally {
       setBusyBatchId("");
+    }
+  }
+
+  async function toggleBuyerList(batchId) {
+    if (expandedBuyerBatchId === batchId) {
+      setExpandedBuyerBatchId(null);
+      return;
+    }
+
+    setExpandedBuyerBatchId(batchId);
+    if (Object.hasOwn(buyerOrdersByBatch, batchId) || loadingBuyerBatches[batchId]) {
+      return;
+    }
+
+    setLoadingBuyerBatches((current) => ({ ...current, [batchId]: true }));
+    setBuyerOrderErrors((current) => ({ ...current, [batchId]: "" }));
+    try {
+      const data = await apiFetch(
+        `/api/operator/orders?batchId=${encodeURIComponent(batchId)}&limit=100`,
+        { auth: true },
+      );
+      setBuyerOrdersByBatch((current) => ({
+        ...current,
+        [batchId]: data?.items || [],
+      }));
+    } catch (error) {
+      setBuyerOrderErrors((current) => ({ ...current, [batchId]: error.message }));
+    } finally {
+      setLoadingBuyerBatches((current) => ({ ...current, [batchId]: false }));
     }
   }
 
@@ -215,7 +262,7 @@ export default function OperatorBatchManager() {
 
           <div className="md:col-span-2">
             <button type="submit" className="btn-primary">
-              Add draft preview <CirclePlus size={18} />
+              Save as draft <CirclePlus size={18} />
             </button>
           </div>
         </form>
@@ -275,7 +322,7 @@ export default function OperatorBatchManager() {
                   ))}
                   <button
                     type="button"
-                    onClick={() => setExpandedBuyerBatchId((current) => current === batch.id ? null : batch.id)}
+                    onClick={() => toggleBuyerList(batch.id)}
                     aria-expanded={expandedBuyerBatchId === batch.id}
                     className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[#174f38]/15 px-4 text-xs font-bold text-[#174f38] transition hover:bg-[#edf4e9]"
                   >
@@ -296,9 +343,44 @@ export default function OperatorBatchManager() {
                 {expandedBuyerBatchId === batch.id && (
                   <div className="mt-4 rounded-xl bg-[#fbfcf8] p-5" aria-label={`Buyer list for ${batch.title}`}>
                     <h4 className="font-black text-[#174f38]">Buyer reservations</h4>
-                    <p className="mt-2 text-sm leading-6 text-[#68766d]">
-                      Buyer and order data are not connected in this preview, so no reservation records are available.
-                    </p>
+                    {loadingBuyerBatches[batch.id] ? (
+                      <p role="status" className="mt-3 text-sm text-[#68766d]">Loading reservations...</p>
+                    ) : buyerOrderErrors[batch.id] ? (
+                      <p role="alert" className="mt-3 text-sm text-[#a33f32]">
+                        Could not load reservations: {buyerOrderErrors[batch.id]}
+                      </p>
+                    ) : buyerOrdersByBatch[batch.id]?.length ? (
+                      <div className="mt-3 space-y-3">
+                        {buyerOrdersByBatch[batch.id].map((order) => (
+                          <article key={order.id} className="rounded-xl border border-[#174f38]/10 bg-white p-4">
+                            <div className="flex flex-wrap justify-between gap-3">
+                              <div>
+                                <p className="font-bold text-[#174f38]">{order.buyerName}</p>
+                                <a href={`tel:${order.phone}`} className="mt-1 block text-sm text-[#536259] underline">
+                                  {order.phone}
+                                </a>
+                              </div>
+                              <div className="text-right text-sm">
+                                <p className="font-black text-[#174f38]">{order.quantityKg} kg · ৳{order.total}</p>
+                                <p className="mt-1 capitalize text-[#68766d]">
+                                  {order.status.replaceAll("_", " ")} · payment {order.paymentStatus}
+                                </p>
+                              </div>
+                            </div>
+                            <p className="mt-3 text-sm leading-6 text-[#536259]">{order.deliveryAddress}</p>
+                            {order.note && (
+                              <p className="mt-2 text-sm leading-6 text-[#536259]">
+                                <span className="font-bold">Buyer note:</span> {order.note}
+                              </p>
+                            )}
+                          </article>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="mt-2 text-sm leading-6 text-[#68766d]">
+                        No buyer reservations for this batch yet.
+                      </p>
+                    )}
                   </div>
                 )}
               </article>

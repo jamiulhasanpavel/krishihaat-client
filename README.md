@@ -49,17 +49,26 @@ For a local production build with the same fallback, run `npm run build:wasm`. S
 
 Set `NEXT_PUBLIC_API_URL` in the client `.env` file to the backend origin, for example
 `http://localhost:5000`. Start the KrishiHaat server before using login or registration.
+Google sign-in is optional. Configure backend `GOOGLE_CLIENT_ID` and
+`GOOGLE_CLIENT_SECRET`, then set `NEXT_PUBLIC_GOOGLE_OAUTH_ENABLED=true` in the client
+environment to show the login option. For local Google Cloud OAuth, use
+`http://localhost:3000` as the JavaScript origin and
+`http://localhost:5000/api/auth/callback/google` as the redirect URI.
 Authentication and session cookies are handled by Better Auth on the backend. The home
 page and harvest catalog/details use the live batch API; buyer orders and operator batch
-management use authenticated backend APIs. Operator permissions are assigned on the
-server, so choosing the operator account type during registration does not grant access.
+management use authenticated backend APIs. Registration captures a phone number and
+district; operator applications remain pending until an administrator approves them.
+Forgot-password requests send a one-hour reset link through the backend SMTP configuration.
+Homepage crop search and footer category links open the live catalogue with those filters
+applied. Batch cards and details show booked-versus-available progress from live inventory.
 
-Checkout creates an order and starts SSLCommerz payment. Configure the backend's
-SSLCommerz environment variables for payment gateway redirects. If gateway setup is
-unavailable, the saved order remains visible in the buyer dashboard. Crop showcase cards,
-user/order admin analytics, operator verification, and operator-side buyer reservations
-are still demo-only or unavailable because the backend does not expose those APIs. Admin
-catalogue statistics are available through the protected admin overview API.
+Checkout verifies that SSLCommerz is configured before creating an order, then starts
+payment. Configure the backend's SSLCommerz environment variables for gateway redirects.
+If payment setup is unavailable, the user sees a message and no order is created. Crop showcase cards
+use the backend crop catalog. Buyers can review order progress and payment attempts;
+operators can review orders and buyer reservations for their own batches. The protected
+admin workspace includes marketplace analytics, operator approval, and crop catalog
+management.
 
 The AI Assistant is available to signed-in users and requires `GEMINI_API_KEY` on the
 backend. Chat history stays in the current page; only the latest four complete turns are

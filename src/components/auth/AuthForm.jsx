@@ -5,9 +5,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Leaf } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
+import { BANGLADESH_DISTRICTS } from "@/constants/districts";
+import PasswordInput from "./PasswordInput";
 
 export default function AuthForm({ mode }) {
   const isRegister = mode === "register";
+  const googleOAuthEnabled = process.env.NEXT_PUBLIC_GOOGLE_OAUTH_ENABLED === "true";
   const router = useRouter();
   const [message, setMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -34,6 +37,8 @@ export default function AuthForm({ mode }) {
             name: String(formData.get("name") || "").trim(),
             email,
             password,
+            phone: String(formData.get("phone") || "").trim(),
+            district: String(formData.get("district") || "").trim(),
             accountType: formData.get("accountType") === "operator" ? "operator" : "buyer",
             callbackURL: "/dashboard",
           })
@@ -54,9 +59,28 @@ export default function AuthForm({ mode }) {
       }
 
       router.replace("/dashboard");
-      router.refresh();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Authentication request failed.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleGoogleSignIn() {
+    setMessage("");
+    setIsSubmitting(true);
+
+    try {
+      const result = await authClient.signIn.social({
+        provider: "google",
+        callbackURL: `${window.location.origin}/dashboard`,
+      });
+
+      if (result.error) {
+        setMessage(result.error.message || "Google sign-in failed. Please try again.");
+      }
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Google sign-in failed. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
@@ -103,6 +127,39 @@ export default function AuthForm({ mode }) {
             </label>
           )}
 
+          {isRegister && (
+            <div className="grid gap-5 sm:grid-cols-2">
+              <label className="block">
+                <span className="mb-2 block text-sm font-bold text-[#1b2820]">Phone number</span>
+                <input
+                  type="tel"
+                  name="phone"
+                  autoComplete="tel"
+                  minLength={11}
+                  maxLength={14}
+                  placeholder="01XXXXXXXXX"
+                  required
+                  className="h-12 w-full rounded-xl border border-[#174f38]/15 bg-[#fbfcf8] px-4 outline-none transition focus:border-[#2f7d4f] focus:ring-2 focus:ring-[#2f7d4f]/15"
+                />
+              </label>
+              <label className="block">
+                <span className="mb-2 block text-sm font-bold text-[#1b2820]">District</span>
+                <select
+                  name="district"
+                  autoComplete="address-level1"
+                  defaultValue=""
+                  required
+                  className="h-12 w-full rounded-xl border border-[#174f38]/15 bg-[#fbfcf8] px-4 outline-none transition focus:border-[#2f7d4f] focus:ring-2 focus:ring-[#2f7d4f]/15"
+                >
+                  <option value="" disabled>Choose your district</option>
+                  {BANGLADESH_DISTRICTS.map((district) => (
+                    <option key={district} value={district}>{district}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          )}
+
           <label className="block">
             <span className="mb-2 block text-sm font-bold text-[#1b2820]">Email address</span>
             <input
@@ -131,31 +188,41 @@ export default function AuthForm({ mode }) {
             </label>
           )}
 
-          <label className="block">
-            <span className="mb-2 block text-sm font-bold text-[#1b2820]">Password</span>
-            <input
-              type="password"
+          <div className="block">
+            <label htmlFor="account-password" className="mb-2 block text-sm font-bold text-[#1b2820]">Password</label>
+            <PasswordInput
+              id="account-password"
               name="password"
               autoComplete={isRegister ? "new-password" : "current-password"}
               minLength={8}
+              maxLength={128}
               required
               className="h-12 w-full rounded-xl border border-[#174f38]/15 bg-[#fbfcf8] px-4 outline-none transition focus:border-[#2f7d4f] focus:ring-2 focus:ring-[#2f7d4f]/15"
             />
             {isRegister && <span className="mt-2 block text-xs text-[#68766d]">Use at least 8 characters.</span>}
-          </label>
+          </div>
+
+          {!isRegister && (
+            <div className="-mt-2 text-right">
+              <Link href="/forgot-password" className="text-sm font-bold text-[#174f38] hover:text-[#2f7d4f]">
+                Forgot password?
+              </Link>
+            </div>
+          )}
 
           {isRegister && (
-            <label className="block">
-              <span className="mb-2 block text-sm font-bold text-[#1b2820]">Confirm password</span>
-              <input
-                type="password"
+            <div className="block">
+              <label htmlFor="confirm-password" className="mb-2 block text-sm font-bold text-[#1b2820]">Confirm password</label>
+              <PasswordInput
+                id="confirm-password"
                 name="confirmPassword"
                 autoComplete="new-password"
                 minLength={8}
+                maxLength={128}
                 required
                 className="h-12 w-full rounded-xl border border-[#174f38]/15 bg-[#fbfcf8] px-4 outline-none transition focus:border-[#2f7d4f] focus:ring-2 focus:ring-[#2f7d4f]/15"
               />
-            </label>
+            </div>
           )}
 
           {message && (
@@ -168,6 +235,30 @@ export default function AuthForm({ mode }) {
             {isSubmitting ? "Please wait..." : isRegister ? "Create account" : "Sign in"} <ArrowRight size={18} />
           </button>
         </form>
+
+        {!isRegister && (
+          <>
+            <div className="my-5 flex items-center gap-3 text-xs font-bold text-[#8a978e]">
+              <span className="h-px flex-1 bg-[#174f38]/10" />
+              or
+              <span className="h-px flex-1 bg-[#174f38]/10" />
+            </div>
+            <button
+              type="button"
+              onClick={handleGoogleSignIn}
+              disabled={isSubmitting || !googleOAuthEnabled}
+              className="flex min-h-12 w-full items-center justify-center gap-3 rounded-xl border border-[#174f38]/15 bg-white px-4 font-bold text-[#174f38] transition hover:bg-[#edf4e9] disabled:pointer-events-none disabled:opacity-60"
+            >
+              <span aria-hidden="true" className="grid h-6 w-6 place-items-center rounded-full border border-[#174f38]/15 text-sm font-black">G</span>
+              Continue with Google
+            </button>
+            {!googleOAuthEnabled && (
+              <p className="mt-2 text-center text-xs text-[#68766d]">
+                Google sign-in becomes available after the site administrator configures OAuth credentials.
+              </p>
+            )}
+          </>
+        )}
 
         <p className="mt-7 text-center text-sm text-[#68766d]">
           {isRegister ? "Already have an account?" : "New to KrishiHaat?"}{" "}
