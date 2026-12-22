@@ -60,7 +60,23 @@ export default function AdminUsersPage() {
               <td className="p-4"><p className="font-bold text-[#174f38]">{user.name}</p><p className="text-xs text-[#68766d]">{user.email}</p></td>
               <td className="p-4 capitalize">{user.role}</td><td className="p-4">{user.district || "—"}</td>
               <td className="p-4">{user.createdAt ? new Date(user.createdAt).toLocaleDateString() : "—"}</td>
-              <td className="p-4">{user.role === "operator" ? <button type="button" disabled={busyId === user.id} onClick={() => setVerification(user, !user.isVerified)} className="rounded-full border border-[#174f38]/15 px-3 py-2 text-xs font-black text-[#174f38]">{user.isVerified ? "Unverify" : "Verify"}</button> : "—"}</td>
+              <td className="p-4">
+                {user.role === "operator" ? (
+                  <div className="flex items-center gap-2">
+                    <span className={`rounded-full px-3 py-1.5 text-xs font-black ${user.isVerified ? "bg-[#edf4e9] text-[#174f38]" : "bg-[#fff7e6] text-[#765b22]"}`}>
+                      {user.isVerified ? "Verified" : "Pending"}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={busyId === user.id}
+                      onClick={() => setVerification(user, !user.isVerified)}
+                      className="rounded-full border border-[#174f38]/15 px-3 py-2 text-xs font-black text-[#174f38] disabled:opacity-50"
+                    >
+                      {busyId === user.id ? "Saving…" : user.isVerified ? "Unverify" : "Verify"}
+                    </button>
+                  </div>
+                ) : "—"}
+              </td>
             </tr>
           ))}</tbody>
         </table>
