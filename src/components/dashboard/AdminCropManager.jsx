@@ -42,6 +42,9 @@ export default function AdminCropManager() {
       name: String(formData.get("name") || "").trim(),
       category: String(formData.get("category") || "").trim(),
       image: String(formData.get("image") || "").trim() || null,
+      season: "",
+      description: "",
+      isActive: true,
     };
 
     setIsSaving(true);
