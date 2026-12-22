@@ -19,8 +19,8 @@ async function proxy(request, context) {
   const headers = new Headers(request.headers);
   headers.delete("host");
   headers.delete("content-length");
-  headers.set("origin", backendOrigin);
-  headers.set("referer", `${backendOrigin}/`);
+  headers.set("origin", "http://localhost:3000");
+  headers.set("referer", "http://localhost:3000/");
 
   const hasBody = !["GET", "HEAD"].includes(request.method);
   const upstream = await fetch(targetUrl, {
