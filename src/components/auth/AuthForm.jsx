@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Leaf } from "lucide-react";
+import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
 import { BANGLADESH_DISTRICTS } from "@/constants/districts";
 import PasswordInput from "./PasswordInput";
@@ -14,6 +15,15 @@ export default function AuthForm({ mode }) {
   const router = useRouter();
   const [message, setMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [accountType, setAccountType] = useState("buyer");
+  const [passwordError, setPasswordError] = useState("");
+
+  function getRedirectPath() {
+    const requestedPath = new URLSearchParams(window.location.search).get("next");
+    return requestedPath && requestedPath.startsWith("/") && !requestedPath.startsWith("//")
+      ? requestedPath
+      : "/dashboard";
+  }
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -24,9 +34,15 @@ export default function AuthForm({ mode }) {
         setMessage("Passwords do not match. Please check and try again.");
         return;
       }
+      const password = String(formData.get("password") || "");
+      if (password.length < 6 || !/[A-Z]/.test(password) || !/[a-z]/.test(password)) {
+        setPasswordError("Use at least 6 characters, including one uppercase and one lowercase letter.");
+        return;
+      }
     }
 
     setMessage("");
+    setPasswordError("");
     setIsSubmitting(true);
 
     try {
@@ -39,17 +55,20 @@ export default function AuthForm({ mode }) {
             password,
             phone: String(formData.get("phone") || "").trim(),
             district: String(formData.get("district") || "").trim(),
-            accountType: formData.get("accountType") === "operator" ? "operator" : "buyer",
-            callbackURL: "/dashboard",
+            farmName: accountType === "operator" ? String(formData.get("farmName") || "").trim() : "",
+            accountType: accountType === "operator" ? "operator" : "buyer",
+            role: accountType === "operator" ? "operator" : "user",
+            callbackURL: getRedirectPath(),
           })
         : await authClient.signIn.email({
             email,
             password,
-            callbackURL: "/dashboard",
+            callbackURL: getRedirectPath(),
           });
 
       if (result.error) {
         setMessage(result.error.message || "Authentication failed. Please try again.");
+        toast.error(result.error.message || "Authentication failed. Please try again.");
         return;
       }
 
@@ -58,9 +77,11 @@ export default function AuthForm({ mode }) {
         return;
       }
 
-      router.replace("/dashboard");
+      toast.success(isRegister ? "Account created successfully." : "Signed in successfully.");
+      router.replace(getRedirectPath());
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Authentication request failed.");
+      toast.error(error instanceof Error ? error.message : "Authentication request failed.");
     } finally {
       setIsSubmitting(false);
     }
@@ -73,14 +94,16 @@ export default function AuthForm({ mode }) {
     try {
       const result = await authClient.signIn.social({
         provider: "google",
-        callbackURL: `${window.location.origin}/dashboard`,
+        callbackURL: `${window.location.origin}${getRedirectPath()}`,
       });
 
       if (result.error) {
         setMessage(result.error.message || "Google sign-in failed. Please try again.");
+        toast.error(result.error.message || "Google sign-in failed. Please try again.");
       }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Google sign-in failed. Please try again.");
+      toast.error(error instanceof Error ? error.message : "Google sign-in failed. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
@@ -176,7 +199,8 @@ export default function AuthForm({ mode }) {
               <span className="mb-2 block text-sm font-bold text-[#1b2820]">Account type</span>
               <select
                 name="accountType"
-                defaultValue="buyer"
+                value={accountType}
+                onChange={(event) => setAccountType(event.target.value)}
                 className="h-12 w-full rounded-xl border border-[#174f38]/15 bg-[#fbfcf8] px-4 outline-none transition focus:border-[#2f7d4f] focus:ring-2 focus:ring-[#2f7d4f]/15"
               >
                 <option value="buyer">Buyer</option>
@@ -188,18 +212,37 @@ export default function AuthForm({ mode }) {
             </label>
           )}
 
+          {isRegister && accountType === "operator" && (
+            <label className="block">
+              <span className="mb-2 block text-sm font-bold text-[#1b2820]">Farm / group name</span>
+              <input
+                type="text"
+                name="farmName"
+                required
+                maxLength={120}
+                autoComplete="organization"
+                className="h-12 w-full rounded-xl border border-[#174f38]/15 bg-[#fbfcf8] px-4 outline-none transition focus:border-[#2f7d4f] focus:ring-2 focus:ring-[#2f7d4f]/15"
+              />
+            </label>
+          )}
+
           <div className="block">
             <label htmlFor="account-password" className="mb-2 block text-sm font-bold text-[#1b2820]">Password</label>
             <PasswordInput
               id="account-password"
               name="password"
               autoComplete={isRegister ? "new-password" : "current-password"}
-              minLength={8}
+              minLength={6}
               maxLength={128}
               required
               className="h-12 w-full rounded-xl border border-[#174f38]/15 bg-[#fbfcf8] px-4 outline-none transition focus:border-[#2f7d4f] focus:ring-2 focus:ring-[#2f7d4f]/15"
             />
-            {isRegister && <span className="mt-2 block text-xs text-[#68766d]">Use at least 8 characters.</span>}
+            {isRegister && (
+              <>
+                <span className="mt-2 block text-xs text-[#68766d]">Use at least 6 characters, including uppercase and lowercase letters.</span>
+                {passwordError && <span role="alert" className="mt-2 block text-xs text-[#a33f32]">{passwordError}</span>}
+              </>
+            )}
           </div>
 
           {!isRegister && (
@@ -217,7 +260,7 @@ export default function AuthForm({ mode }) {
                 id="confirm-password"
                 name="confirmPassword"
                 autoComplete="new-password"
-                minLength={8}
+                minLength={6}
                 maxLength={128}
                 required
                 className="h-12 w-full rounded-xl border border-[#174f38]/15 bg-[#fbfcf8] px-4 outline-none transition focus:border-[#2f7d4f] focus:ring-2 focus:ring-[#2f7d4f]/15"

@@ -3,11 +3,14 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { ArrowLeft, ArrowRight, Check, MapPin, PackageCheck, ShoppingBasket } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { authClient } from "@/lib/auth-client";
 
 export default function PreOrderForm({ batch }) {
   const router = useRouter();
+  const { data: session, isPending } = authClient.useSession();
   const [quantity, setQuantity] = useState(String(batch.minOrderKg));
   const [buyer, setBuyer] = useState({
     name: "",
@@ -30,6 +33,44 @@ export default function PreOrderForm({ batch }) {
   const canPreOrder = batch.status === "open" && batch.availableKg > 0;
   const itemTotal = quantityNumber * batch.pricePerKg;
   const orderTotal = itemTotal + batch.deliveryCharge;
+
+  if (isPending) {
+    return (
+      <main className="grid min-h-[60vh] place-items-center bg-[#fbfcf8]">
+        <p role="status" className="text-sm font-bold text-[#174f38]">Checking your buyer account...</p>
+      </main>
+    );
+  }
+
+  if (!session) {
+    return (
+      <main className="bg-[#fbfcf8] py-16 sm:py-24">
+        <div className="container-shell max-w-2xl text-center">
+          <div className="rounded-[24px] border border-[#174f38]/10 bg-white p-8 shadow-[0_12px_35px_rgba(27,40,32,0.06)] sm:p-12">
+            <h1 className="text-2xl font-black text-[#174f38]">Sign in to place a pre-order</h1>
+            <p className="mt-3 leading-7 text-[#68766d]">Buyer login is required for this harvest.</p>
+            <Link href={`/login?next=${encodeURIComponent(`/batches/${batch.id}/order`)}`} className="btn-primary mt-7">
+              Sign in as a buyer
+            </Link>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  if (session.user.role && session.user.role !== "user") {
+    return (
+      <main className="bg-[#fbfcf8] py-16 sm:py-24">
+        <div className="container-shell max-w-2xl text-center">
+          <div className="rounded-[24px] border border-[#174f38]/10 bg-white p-8 shadow-[0_12px_35px_rgba(27,40,32,0.06)] sm:p-12">
+            <h1 className="text-2xl font-black text-[#174f38]">Only buyers can place orders</h1>
+            <p className="mt-3 leading-7 text-[#68766d]">This account is signed in as {session.user.role}. Switch to a buyer account to pre-order.</p>
+            <Link href={`/batches/${batch.id}`} className="btn-primary mt-7">Back to harvest details</Link>
+          </div>
+        </div>
+      </main>
+    );
+  }
 
   function updateBuyer(event) {
     setBuyer((current) => ({ ...current, [event.target.name]: event.target.value }));
@@ -71,6 +112,7 @@ export default function PreOrderForm({ batch }) {
         }),
       });
       setCreatedOrderId(order.id);
+      toast.success("Order placed successfully.");
 
       const payment = await apiFetch("/api/payments/initiate", {
         method: "POST",
@@ -243,7 +285,7 @@ export default function PreOrderForm({ batch }) {
                   Review pre-order <ArrowRight size={18} />
                 </button>
                 <p className="text-center text-xs leading-5 text-[#68766d]">
-                  Sign in is required to place an order. Payment is handled securely by SSLCommerz.
+                  Payment is handled securely by SSLCommerz.
                 </p>
               </form>
             ) : (

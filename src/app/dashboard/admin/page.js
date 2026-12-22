@@ -101,6 +101,7 @@ export default function AdminDashboardPage() {
         auth: true,
         method: "PATCH",
       });
+      setOperatorRequests((requests) => requests.filter((request) => request.id !== operator.id));
       setOperatorMessage(`${operator.name} has been approved as an operator.`);
       setIsLoading(true);
       setIsLoadingOperators(true);

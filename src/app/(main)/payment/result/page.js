@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CheckCircle2, CircleAlert } from "lucide-react";
+import PaymentResultToast from "@/components/payment/PaymentResultToast";
 
 const paymentMessages = {
   paid: {
@@ -18,14 +19,17 @@ const paymentMessages = {
 
 export default async function PaymentResultPage({ searchParams }) {
   const { status, orderId } = await searchParams;
-  const result = paymentMessages[status] || {
+  const normalizedStatus = String(status || "").toLowerCase();
+  const toastStatus = normalizedStatus === "valid" ? "paid" : normalizedStatus;
+  const result = paymentMessages[toastStatus] || {
     title: "Payment status updated",
     description: "Check your buyer dashboard for the latest order and payment status.",
   };
-  const Icon = status === "paid" ? CheckCircle2 : CircleAlert;
+  const Icon = toastStatus === "paid" ? CheckCircle2 : CircleAlert;
 
   return (
     <main className="bg-[#fbfcf8] py-16 sm:py-24">
+      <PaymentResultToast status={toastStatus} />
       <div className="container-shell max-w-2xl">
         <section className="rounded-[24px] border border-[#174f38]/10 bg-white p-8 text-center shadow-[0_12px_35px_rgba(27,40,32,0.06)] sm:p-12">
           <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-[#edf4e9] text-[#2f7d4f]">

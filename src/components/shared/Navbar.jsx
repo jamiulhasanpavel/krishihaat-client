@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Menu, X, Bot, ChevronDown, LayoutDashboard, LogOut } from "lucide-react";
+import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
 import BrandLogo from "./BrandLogo";
 
@@ -39,14 +40,17 @@ export default function Navbar() {
       const result = await authClient.signOut();
       if (result.error) {
         setAuthMessage(result.error.message || "Could not sign out. Please try again.");
+        toast.error(result.error.message || "Could not sign out. Please try again.");
         return;
       }
 
       setOpen(false);
+      toast.success("Signed out successfully.");
       router.replace("/");
       router.refresh();
     } catch (error) {
       setAuthMessage(error instanceof Error ? error.message : "Could not sign out. Please try again.");
+      toast.error(error instanceof Error ? error.message : "Could not sign out. Please try again.");
     }
   }
 

@@ -18,7 +18,7 @@ export default function HomePage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    apiFetch("/api/batches?limit=15&sort=harvest-asc", { signal: controller.signal })
+    apiFetch("/api/batches?limit=6&sort=harvest-asc&availableOnly=true", { signal: controller.signal })
       .then((data) => setBatches(data?.items || []))
       .catch((error) => {
         if (error.name !== "AbortError") setBatchError(error.message);

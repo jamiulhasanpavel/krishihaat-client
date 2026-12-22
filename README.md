@@ -1,4 +1,24 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# KrishiHaat
+
+KrishiHaat is a farm-to-home harvest pre-order platform for Bangladesh. Verified operators publish upcoming harvest batches, buyers reserve quantities, complete SSLCommerz payments, and track fulfilment through role-based dashboards.
+
+- Live URL: https://krishihaat.vercel.app
+- Client repository: https://github.com/jamiulhasanpavel/krishihaat-client
+- Frontend: Next.js App Router, React, Tailwind CSS
+- UI and animation: shadcn-style components, Lucide icons, Framer Motion
+- Authentication: Better Auth with JWT and Google sign-in support
+- Notifications: Sonner
+
+## Assignment setup
+
+Set `NEXT_PUBLIC_API_URL` to the deployed backend origin. The client uses role-protected APIs for buyer orders, operator batches, and admin management.
+
+```env
+NEXT_PUBLIC_API_URL=https://your-api-domain.example
+NEXT_PUBLIC_GOOGLE_OAUTH_ENABLED=false
+```
+
+Gemini, MongoDB, JWT, Better Auth, and SSLCommerz secrets must remain on the server.
 
 ## Getting Started
 

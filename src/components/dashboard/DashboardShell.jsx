@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ClipboardList, CreditCard, Home, LayoutDashboard, LogOut, Menu, PackageCheck, ReceiptText, ShoppingBasket, ShieldCheck, Sprout, Store, X } from "lucide-react";
+import { CirclePlus, ClipboardList, CreditCard, Home, LayoutDashboard, LogOut, Menu, PackageCheck, ReceiptText, ShoppingBasket, ShieldCheck, Sprout, Store, Users, X } from "lucide-react";
+import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
 import BrandLogo from "@/components/shared/BrandLogo";
 
@@ -19,12 +20,16 @@ const buyerLinks = [
 ];
 
 const operatorLinks = [
+  { href: "/dashboard/operator/add-batch", label: "Add batch", icon: CirclePlus },
   { href: "/dashboard/operator/batches", label: "Manage batches", icon: PackageCheck },
   { href: "/dashboard/operator/orders", label: "Buyer orders", icon: ClipboardList },
 ];
 
 const adminLinks = [
+  { href: "/dashboard/admin/users", label: "Manage users", icon: Users },
   { href: "/dashboard/admin/crops", label: "Manage crops", icon: Sprout },
+  { href: "/dashboard/admin/batches", label: "All batches", icon: PackageCheck },
+  { href: "/dashboard/admin/transactions", label: "Transactions", icon: ReceiptText },
 ];
 
 function getActiveRole(pathname) {
@@ -70,13 +75,16 @@ export default function DashboardShell({ children }) {
       const result = await authClient.signOut();
       if (result.error) {
         setAuthMessage(result.error.message || "Could not sign out. Please try again.");
+        toast.error(result.error.message || "Could not sign out. Please try again.");
         return;
       }
 
+      toast.success("Signed out successfully.");
       router.replace("/");
       router.refresh();
     } catch (error) {
       setAuthMessage(error instanceof Error ? error.message : "Could not sign out. Please try again.");
+      toast.error(error instanceof Error ? error.message : "Could not sign out. Please try again.");
     }
   }
 
@@ -227,6 +235,15 @@ export default function DashboardShell({ children }) {
               </>
             )}
             <div className="my-4 border-t border-[#174f38]/10" />
+            <Link
+              href="/dashboard/profile"
+              onClick={() => setMobileMenuOpen(false)}
+              className={`flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-bold transition ${
+                pathname === "/dashboard/profile" ? "bg-[#edf4e9] text-[#174f38]" : "text-[#536259] hover:bg-[#edf4e9] hover:text-[#174f38]"
+              }`}
+            >
+              <Users size={19} /> Profile
+            </Link>
             <Link
               href="/dashboard"
               onClick={() => setMobileMenuOpen(false)}

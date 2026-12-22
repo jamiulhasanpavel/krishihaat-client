@@ -1,18 +1,26 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, Search, SlidersHorizontal, X } from "lucide-react";
 import BatchCard from "@/components/batches/BatchCard";
 import { apiFetch } from "@/lib/api";
 
-const PAGE_SIZE = 6;
+const PAGE_SIZE = 9;
 
-export default function BatchListing({ initialSearch = "", initialCategory = "" }) {
+export default function BatchListing({
+  initialSearch = "",
+  initialCategory = "",
+  initialDistrict = "",
+  initialSort = "harvest-asc",
+  initialPage = 1,
+}) {
+  const router = useRouter();
   const [search, setSearch] = useState(initialSearch);
   const [category, setCategory] = useState(initialCategory);
-  const [district, setDistrict] = useState("");
-  const [sort, setSort] = useState("harvest-asc");
-  const [page, setPage] = useState(1);
+  const [district, setDistrict] = useState(initialDistrict);
+  const [sort, setSort] = useState(initialSort);
+  const [page, setPage] = useState(initialPage);
   const [batches, setBatches] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: PAGE_SIZE, totalItems: 0, totalPages: 1 });
   const [categories, setCategories] = useState(initialCategory ? [initialCategory] : []);
@@ -22,13 +30,24 @@ export default function BatchListing({ initialSearch = "", initialCategory = "" 
   const [filterError, setFilterError] = useState("");
 
   useEffect(() => {
+    const params = new URLSearchParams();
+    if (search.trim()) params.set("search", search.trim());
+    if (category) params.set("category", category);
+    if (district) params.set("district", district);
+    if (sort !== "harvest-asc") params.set("sort", sort);
+    if (page > 1) params.set("page", String(page));
+    const query = params.toString();
+    router.replace(query ? `/batches?${query}` : "/batches", { scroll: false });
+  }, [category, district, page, router, search, sort]);
+
+  useEffect(() => {
     const controller = new AbortController();
     const params = new URLSearchParams({
       page: String(page),
       limit: String(PAGE_SIZE),
       sort,
     });
-    if (search.trim()) params.set("q", search.trim());
+    if (search.trim()) params.set("search", search.trim());
     if (category) params.set("category", category);
     if (district) params.set("district", district);
 
