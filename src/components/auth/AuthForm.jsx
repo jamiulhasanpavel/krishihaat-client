@@ -11,7 +11,6 @@ import PasswordInput from "./PasswordInput";
 
 export default function AuthForm({ mode }) {
   const isRegister = mode === "register";
-  const googleOAuthEnabled = process.env.NEXT_PUBLIC_GOOGLE_OAUTH_ENABLED === "true";
   const router = useRouter();
   const [message, setMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -289,17 +288,12 @@ export default function AuthForm({ mode }) {
             <button
               type="button"
               onClick={handleGoogleSignIn}
-              disabled={isSubmitting || !googleOAuthEnabled}
+              disabled={isSubmitting}
               className="flex min-h-12 w-full items-center justify-center gap-3 rounded-xl border border-[#174f38]/15 bg-white px-4 font-bold text-[#174f38] transition hover:bg-[#edf4e9] disabled:pointer-events-none disabled:opacity-60"
             >
               <span aria-hidden="true" className="grid h-6 w-6 place-items-center rounded-full border border-[#174f38]/15 text-sm font-black">G</span>
               Continue with Google
             </button>
-            {!googleOAuthEnabled && (
-              <p className="mt-2 text-center text-xs text-[#68766d]">
-                Google sign-in becomes available after the site administrator configures OAuth credentials.
-              </p>
-            )}
           </>
         )}
 

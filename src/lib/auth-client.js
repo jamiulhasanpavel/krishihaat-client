@@ -2,9 +2,10 @@
 
 import { createAuthClient } from "better-auth/react";
 import { jwtClient } from "better-auth/client/plugins";
+import { API_ORIGIN } from "@/lib/api";
 
 const authClient = createAuthClient({
-  baseURL: process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000",
+  baseURL: API_ORIGIN,
   fetchOptions: {
     credentials: "include",
   },

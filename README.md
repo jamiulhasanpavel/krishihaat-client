@@ -69,9 +69,8 @@ For a local production build with the same fallback, run `npm run build:wasm`. S
 
 Set `NEXT_PUBLIC_API_URL` in the client `.env` file to the backend origin, for example
 `http://localhost:5000`. Start the KrishiHaat server before using login or registration.
-Google sign-in is optional. Configure backend `GOOGLE_CLIENT_ID` and
-`GOOGLE_CLIENT_SECRET`, then set `NEXT_PUBLIC_GOOGLE_OAUTH_ENABLED=true` in the client
-environment to show the login option. For local Google Cloud OAuth, use
+Google sign-in is initiated by the client and enabled by the backend's
+`GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` configuration. For local Google Cloud OAuth, use
 `http://localhost:3000` as the JavaScript origin and
 `http://localhost:5000/api/auth/callback/google` as the redirect URI.
 Authentication and session cookies are handled by Better Auth on the backend. The home
