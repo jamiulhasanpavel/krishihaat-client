@@ -1,9 +1,21 @@
 const localApiOrigin = "http://localhost:5000";
+const productionApiOrigin = "https://krishihaat-server-umber.vercel.app";
 const configuredApiOrigin = process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/+$/, "");
+const isLocalApiOrigin = configuredApiOrigin
+  && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(configuredApiOrigin);
+const hasProductionApiOrigin = configuredApiOrigin
+  && /^https?:\/\//i.test(configuredApiOrigin)
+  && !isLocalApiOrigin;
 
-export const API_ORIGIN = process.env.NODE_ENV === "development"
-  ? configuredApiOrigin || localApiOrigin
-  : "";
+export const API_ORIGIN = typeof window === "undefined"
+  ? process.env.NODE_ENV === "development"
+    ? configuredApiOrigin || localApiOrigin
+    : hasProductionApiOrigin
+      ? configuredApiOrigin
+      : productionApiOrigin
+  : process.env.NODE_ENV === "development"
+    ? configuredApiOrigin || localApiOrigin
+    : "";
 
 export async function apiFetch(path, options = {}) {
   const { auth = false, ...requestOptions } = options;
