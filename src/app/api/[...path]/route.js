@@ -22,8 +22,15 @@ async function proxy(request, context) {
   headers.delete("expect");
   headers.delete("connection");
   headers.delete("transfer-encoding");
-  headers.set("origin", "http://localhost:3000");
-  headers.set("referer", "http://localhost:3000/");
+  const browserOrigin = request.headers.get("origin");
+  const forwardedOrigin = browserOrigin
+    && /^https:\/\/[^/]+\.vercel\.app$/i.test(browserOrigin)
+    ? browserOrigin
+    : backendOrigin === "https://krishihaat-server-umber.vercel.app"
+      ? "https://krishihaat-client-gamma.vercel.app"
+      : browserOrigin || "http://localhost:3000";
+  headers.set("origin", forwardedOrigin);
+  headers.set("referer", `${forwardedOrigin}/`);
 
   const hasBody = !["GET", "HEAD"].includes(request.method);
   const upstream = await fetch(targetUrl, {
