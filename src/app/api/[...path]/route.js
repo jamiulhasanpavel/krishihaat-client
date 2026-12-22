@@ -19,6 +19,9 @@ async function proxy(request, context) {
   const headers = new Headers(request.headers);
   headers.delete("host");
   headers.delete("content-length");
+  headers.delete("expect");
+  headers.delete("connection");
+  headers.delete("transfer-encoding");
   headers.set("origin", "http://localhost:3000");
   headers.set("referer", "http://localhost:3000/");
 
