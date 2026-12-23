@@ -5,8 +5,15 @@ import { Boxes, CheckCircle2, ChevronDown, ChevronUp, CirclePlus, PackageCheck, 
 import { BANGLADESH_DISTRICTS } from "@/constants/districts";
 import { demoBatches } from "@/constants/demoData";
 import { apiFetch } from "@/lib/api";
+import { authClient } from "@/lib/auth-client";
 
 const defaultCategories = [...new Set(demoBatches.map((batch) => batch.category))].sort();
+
+function getOperatorApiError(error) {
+  return error.status === 403
+    ? "Your operator account needs admin approval. Ask an admin to verify it, then sign out and back in."
+    : error.message;
+}
 
 const statusActions = {
   draft: [{ status: "open", label: "Publish batch" }],
@@ -30,6 +37,8 @@ const statusLabels = {
 };
 
 export default function OperatorBatchManager() {
+  const { data: session, isPending: isSessionPending } = authClient.useSession();
+  const role = session?.user?.role;
   const [batches, setBatches] = useState([]);
   const [categories, setCategories] = useState(defaultCategories);
   const [message, setMessage] = useState("");
@@ -42,7 +51,13 @@ export default function OperatorBatchManager() {
   const [busyBatchId, setBusyBatchId] = useState("");
 
   useEffect(() => {
+    if (isSessionPending || role !== "operator") {
+      setIsLoading(false);
+      return undefined;
+    }
+
     const controller = new AbortController();
+    setIsLoading(true);
     apiFetch("/api/crops", { signal: controller.signal })
       .then((data) => {
         const catalogCategories = (Array.isArray(data) ? data : [])
@@ -61,14 +76,14 @@ export default function OperatorBatchManager() {
       .then((data) => setBatches(data?.items || []))
       .catch((error) => {
         if (error.name !== "AbortError") {
-          setMessage(`Could not load your batches: ${error.message}`);
+          setMessage(`Could not load your batches: ${getOperatorApiError(error)}`);
           setMessageIsError(true);
         }
       })
       .finally(() => setIsLoading(false));
 
     return () => controller.abort();
-  }, []);
+  }, [isSessionPending, role]);
 
   const stats = useMemo(() => ({
     open: batches.filter((batch) => batch.status === "open").length,
@@ -99,10 +114,10 @@ export default function OperatorBatchManager() {
         }),
       });
       setBatches((current) => [batch, ...current]);
-      setMessage(`${batch.title} saved as a draft.`);
+      setMessage(`${batch.title} is now live in the marketplace.`);
       form.reset();
     } catch (error) {
-      setMessage(`Could not create batch: ${error.message}`);
+      setMessage(`Could not create batch: ${getOperatorApiError(error)}`);
       setMessageIsError(true);
     }
   }
@@ -120,7 +135,7 @@ export default function OperatorBatchManager() {
       setBatches((current) => current.map((item) => item.id === batchId ? batch : item));
       setMessage(`${batch.title} status updated to ${status}.`);
     } catch (error) {
-      setMessage(`Could not update batch: ${error.message}`);
+      setMessage(`Could not update batch: ${getOperatorApiError(error)}`);
       setMessageIsError(true);
     } finally {
       setBusyBatchId("");
@@ -139,7 +154,7 @@ export default function OperatorBatchManager() {
       setBatches((current) => current.filter((batch) => batch.id !== batchId));
       setMessage("Draft batch deleted.");
     } catch (error) {
-      setMessage(`Could not delete batch: ${error.message}`);
+      setMessage(`Could not delete batch: ${getOperatorApiError(error)}`);
       setMessageIsError(true);
     } finally {
       setBusyBatchId("");
@@ -169,10 +184,33 @@ export default function OperatorBatchManager() {
         [batchId]: data?.items || [],
       }));
     } catch (error) {
-      setBuyerOrderErrors((current) => ({ ...current, [batchId]: error.message }));
+      setBuyerOrderErrors((current) => ({ ...current, [batchId]: getOperatorApiError(error) }));
     } finally {
       setLoadingBuyerBatches((current) => ({ ...current, [batchId]: false }));
     }
+  }
+
+  if (isSessionPending) {
+    return (
+      <div className="container-shell py-8 sm:py-12">
+        <p role="status" className="rounded-xl bg-[#edf4e9] p-4 text-sm text-[#174f38]">
+          Checking operator access...
+        </p>
+      </div>
+    );
+  }
+
+  if (role !== "operator") {
+    return (
+      <div className="container-shell py-8 sm:py-12">
+        <p className="eyebrow">Farmer / operator workspace</p>
+        <h1 className="section-title mt-3">Operator access required</h1>
+        <p role="alert" className="mt-4 max-w-2xl rounded-xl bg-[#fff7e6] p-4 text-sm leading-6 text-[#765b22]">
+          You are signed in as {role || "a buyer"}. Batch creation and management require an approved operator account.
+          Sign out and use an operator account, or ask an admin to approve your operator request.
+        </p>
+      </div>
+    );
   }
 
   return (
@@ -180,7 +218,7 @@ export default function OperatorBatchManager() {
       <p className="eyebrow">Farmer / operator workspace</p>
       <h1 className="section-title mt-3">Manage harvest batches</h1>
       <p className="mt-4 max-w-2xl leading-7 text-[#68766d]">
-        Create and manage your harvest listings. New batches remain drafts until published.
+        Create and manage your harvest listings. New batches are published to the marketplace immediately.
       </p>
 
       <div className="mt-7 grid gap-4 sm:grid-cols-3">
@@ -262,7 +300,7 @@ export default function OperatorBatchManager() {
 
           <div className="md:col-span-2">
             <button type="submit" className="btn-primary">
-              Save as draft <CirclePlus size={18} />
+              Publish batch <CirclePlus size={18} />
             </button>
           </div>
         </form>
